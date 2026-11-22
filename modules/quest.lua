@@ -13,7 +13,8 @@
 --   comp     [Quest Completed] [Qp: 34] 412 secs [Bonus: 2 prac, 1 train, 1 tp]
 --   timeout  {-=Quest Timed Out=-}
 --   fail     {-=Quest Failed=-}
---   ready    {-=Quest Time=-}, with the terminal bell
+--   ready    {-=Quest Time=-}, with the terminal bell and a desktop
+--            notification (util.notify)
 -- comp's time is from the quest's start, kept in rune.store so a /reload
 -- doesn't lose it.
 
@@ -34,6 +35,7 @@ local target = require("modules.target")   -- qx sets it, a kill or the end drop
 local travel = require("modules.travel")   -- qx goes
 local mapper = require("modules.mapper")   -- an area's zone from its name
 local soh = require("modules.soh")     -- a School of Horror mob's keyword, on its row
+local maze = require("lib.maze")       -- a Partroxis maze mob's room: (MAZE 23)
 
 local warn = util.warn
 
@@ -66,6 +68,7 @@ local Q = view.provides("aard.quest", "your quest timer, from GMCP comm.quest", 
   ["quest.room"]     = { "text", "the target's room" },
   ["quest.mob"]      = { "text", "the target" },
   ["quest.keyword"]  = { "text", "a School of Horror target's keyword (modules/soh.lua); nil: none" },
+  ["quest.maze"]     = { "number", "the target's Partroxis maze room (1-40, lib/maze.lua); nil: not in the maze" },
 })
 local function publish()
   Q.set("quest.state", qst.state)
@@ -82,7 +85,9 @@ local function row()
   Q.set("quest.area", q and q.area)
   Q.set("quest.room", q and q.room)
   Q.set("quest.mob", q and q.targ)
-  Q.set("quest.keyword", q and q.targ and soh.for_mob(q.targ, mapper.zone_of(q.area)) or nil)
+  local zone = q and q.targ and mapper.zone_of(q.area)
+  Q.set("quest.keyword", zone and soh.for_mob(q.targ, zone) or nil)
+  Q.set("quest.maze", zone and maze.room(q.targ, zone) or nil)
   Q.publish()
 end
 
@@ -160,7 +165,7 @@ rune.gmcp.on("comm.quest", function(d)
   elseif a == "comp" then completed(d)
   elseif a == "timeout" then banner("Quest Timed Out")
   elseif a == "fail" then banner("Quest Failed")
-  elseif a == "ready" then banner("Quest Time"); util.beep() end
+  elseif a == "ready" then banner("Quest Time"); util.beep(); util.notify("Quest time") end
   if a == "comp" or a == "fail" or a == "timeout" then pcall(rune.store.delete, START_KEY) end
   if a == "start" or (a == "status" and (d.targ or "") ~= "" and d.targ ~= "killed") then
     q = { targ = d.targ, room = d.room, area = d.area,

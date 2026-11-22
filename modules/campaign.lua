@@ -86,21 +86,9 @@ util.hider(function() return hiding end)
 
 local hide = util.hide
 
--- The Partroxis maze room (1-40) of a campaign mob, or nil: data/partroxismaze.lua,
--- read at the first Partroxis mob cn or the pane meets, kept after. Names
--- matched with case ignored (the cp check's spelling may differ)
-local MAZE_ZONE = "partroxis"
-local maze_rooms
-local function maze_room(e)
-  if e.zone ~= MAZE_ZONE then return nil end
-  if not maze_rooms then
-    maze_rooms = {}
-    for n, mob in ipairs(util.load_data(rune.config_dir .. "/data/partroxismaze.lua") or {}) do
-      maze_rooms[mob:lower()] = n
-    end
-  end
-  return maze_rooms[e.mob:lower()]
-end
+-- The Partroxis maze room (1-40) of a campaign mob, or nil (lib/maze.lua)
+local maze = require("lib.maze")
+local function maze_room(e) return maze.room(e.mob, e.zone) end
 
 local function count(name)
   local n = 0
@@ -121,7 +109,7 @@ local C = view.provides("aard.campaign", "your campaign's current target, for th
   ["cp.room"]    = { "text", "the mob's room (cp check's, or the target's once found)" },
   ["cp.mob"]     = { "text", "the mob" },
   ["cp.keyword"] = { "text", "a School of Horror mob's keyword (modules/soh.lua); nil: none" },
-  ["cp.maze"]    = { "boolean", "it's in the Partroxis maze" },
+  ["cp.maze"]    = { "number", "its Partroxis maze room (1-40); nil: not in the maze" },
   ["cp.dead"]    = { "boolean", "the last cp check listed it Dead (not repopped yet)" },
   ["cp.killed"]  = { "boolean", "killed: cn for the next" },
 })
@@ -163,7 +151,7 @@ local function row()
   C.set("cp.room", cur.room or (t and t.src == "campaign" and t.room) or nil)
   C.set("cp.mob", cur.mob)
   C.set("cp.keyword", soh.for_mob(cur.mob, cur.zone))
-  C.set("cp.maze", maze_room(cur) ~= nil)   -- in the Partroxis maze (the user, 2026-11-15)
+  C.set("cp.maze", maze_room(cur))   -- its Partroxis maze room (the user, 2026-11-15; the number 2026-11-21)
   C.set("cp.dead", dead)
   C.set("cp.killed", cur_dead)
   C.publish()

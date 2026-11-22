@@ -16,6 +16,9 @@ return {
     medkit    = "medkit",
     medkit_id = "3203683980",   -- ident medkit: its Id (invdata needs it)
 
+    -- slignment shifts
+    align_good = "gok good",
+    align_evil = "gok evil",
     -- restock (at home): each item keyword, its name in the medkit, its
     -- shop's vnum, the count to keep
     restock = {
@@ -64,5 +67,15 @@ return {
       sattack = "spiral",
       paoe = "bsall",
     },
+
+    sorcerer = {
+      stat_ignore = {"con"},
+      pattack = {"c 'spear of odin'", hit = "spear of lightning"},
+      sattack = {"c 'immolate'", hit = "shroud of flame"},
+      paoe = {"c 'toxic cloud'"},
+      su = "spellup luck %0;spellup int %0;spellup %0",
+      hr_min = 1600,
+      dr_min = 1900,
+    }
   },
 }

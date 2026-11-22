@@ -116,6 +116,7 @@ require("modules.rheal")        -- rh, sleep, the regen ring on waking
 require("modules.pup")          -- pup: powerup pace
 require("modules.doubles")      -- 2XP / 2QP lights, double
 require("modules.instinct")     -- inst: instinct above 0 on one line, copied
+require("modules.align")        -- aln: alignment lock, gok to hold it
 require("modules.quiet")        -- a fight's xp and gold on one line at its end, tells reminder, skinning hidden
 require("modules.bcc")          -- bcc, bcc find: Black Claw Crag (the fight: modules/zones/blackclaw.lua)
 require("modules.spup")         -- spup, spn, spq: hosting spellups

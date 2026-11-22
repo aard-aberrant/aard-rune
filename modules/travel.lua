@@ -39,7 +39,6 @@ local game = require("modules.game")         -- tier and level (portals)
 local tags = require("modules.tags")         -- hiding the rooms a walk passes
 local eq = require("modules.eq")             -- g's hidden eqdata (the end of its chores)
 local M = require("modules.mapper")          -- the map
-local aliases = require("modules.aliases")   -- speedwalk lets an alias go first
 
 local T = {}
 
@@ -547,9 +546,9 @@ end, { name = "travel_run_abort" })
 -- Speedwalk, as tt++'s #CONFIG SPEEDWALK ON: a line of only n s e w u d,
 -- each with an optional count before it ("13s", "3e2n", "nnw"), is walked.
 -- Like tt++, a word of only those letters ("news") is walked too
--- An alias wins, as in tt++: su, dd (modules/aliases.lua) are not walks
+-- An alias wins, as in tt++: su, dd (modules/aliases.lua) are not walks -
+-- Rune tries exact aliases before regex ones, so they never get here
 rune.alias.regex("^((?:[0-9]*[nsewud])+)$", function(m)
-  if aliases.run(m[1]) then return end
   local cmds = {}
   for count, dir in tostring(m[1] or ""):gmatch("(%d*)([nsewud])") do
     for _ = 1, math.min(tonumber(count) or 1, 100) do cmds[#cmds + 1] = dir end

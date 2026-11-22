@@ -189,9 +189,16 @@ local function each_token(raw, f)
   end
 end
 
--- The columns a raw line shows: codes out, then UTF-8 continuation bytes
+-- The columns a raw line shows: codes out, then UTF-8 continuation bytes;
+-- a 4-byte character (emoji: the ALN lock, the totem icons) counts as two,
+-- as the terminal draws it. Some 4-byte symbols are drawn one wide - none
+-- shown now. The extra count only for a line that has one (one find)
+local function cols_of(ch) return ch:byte(1) >= 240 and 2 or 1 end
 function colors.width(raw)
-  return #(raw:gsub("\27%[[%d;]*m", ""):gsub("[\128-\191]", ""))
+  local s = raw:gsub("\27%[[%d;]*m", "")
+  local n = #(s:gsub("[\128-\191]", ""))
+  if s:find("[\240-\244]") then n = n + select(2, s:gsub("[\240-\244]", "")) end
+  return n
 end
 
 -- Cut a raw line to w visible columns, keeping its color codes, and end it
@@ -207,8 +214,9 @@ function colors.crop(raw, w)
     if kind == "esc" then
       out[#out + 1] = t
     elseif cols < w then
-      out[#out + 1] = t
-      cols = cols + 1
+      local c = cols_of(t)
+      if cols + c <= w then out[#out + 1] = t end   -- a wide one that would end past w: left out
+      cols = cols + c
     end
   end)
   return table.concat(out) .. RESET

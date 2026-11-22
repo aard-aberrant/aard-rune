@@ -18,4 +18,8 @@ end
 function M.room(v) return v == true and "killed - cn for next" or v end
 function M.room_color(v) return v == true and theme.target.gone or theme.target.room end
 
+-- " (MAZE 23)": the Partroxis maze room (process/campaign.lua's flag of cp.maze)
+local paint = require("ui.screen").paint
+function M.maze(n) if n then return paint(theme.caution, " (MAZE " .. n .. ")") end end
+
 return M

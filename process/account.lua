@@ -16,17 +16,18 @@ function P.vs_min(which)
   end
 end
 
--- The stats (not int) under the minimum: "STR 20\1LCK 18"; nil when none
--- (source: acct.str, wis, con, dex, luck, then acct.stat_min)
-P.STATS = { "str", "wis", "con", "dex", "luck" }
+-- The stats under the minimum, but for the ignored ones: "STR 20\1LCK 18";
+-- nil when none (source: acct.str, int, wis, con, dex, luck, then
+-- acct.stat_min, acct.stat_ignore - " int dex ")
+P.STATS = { "str", "int", "wis", "con", "dex", "luck" }
 local STATS, NS = P.STATS, #P.STATS
 local num = require("format.generic").num
 function P.low_stats(...)
   local v = { ... }
-  local m, out = v[NS + 1], {}
+  local m, ign, out = v[NS + 1], v[NS + 2] or "", {}
   if not m then return nil end
   for k, st in ipairs(STATS) do
-    if v[k] and v[k] < m then out[#out + 1] = (st == "luck" and "LCK" or st:upper()) .. " " .. num(v[k]) end
+    if v[k] and v[k] < m and not ign:find(" " .. st .. " ", 1, true) then out[#out + 1] = (st == "luck" and "LCK" or st:upper()) .. " " .. num(v[k]) end
   end
   if #out > 0 then return table.concat(out, "\1") end
 end

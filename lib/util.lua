@@ -36,6 +36,16 @@ end
 -- The terminal bell. Straight to the terminal - rune.echo drops it (tried)
 function util.beep() io.write("\7"); io.flush() end
 
+-- A desktop notification: OSC 9, which the terminal shows as one (macterm
+-- does). Under tmux it's wrapped to pass through (needs tmux's
+-- allow-passthrough on). Straight to the terminal, like beep. Control
+-- characters are dropped so text can't end the sequence early
+function util.notify(text)
+  local osc = "\27]9;" .. (text:gsub("%c", "")) .. "\7"
+  if os.getenv("TMUX") then osc = "\27Ptmux;" .. (osc:gsub("\27", "\27\27")) .. "\27\\" end
+  io.write(osc); io.flush()
+end
+
 -- Text without leading and trailing spaces ("" for nil)
 function util.trim(s) return (s or ""):match("^%s*(.-)%s*$") end
 

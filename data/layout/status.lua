@@ -107,9 +107,19 @@ percent("mana", "MN")
 row2:widget { text = " " }
 percent("moves", "MV")
 
--- ALN: red under -875, green over 875; left out until known
-row2:value { source = "align", label = " ALN ", w = 5, missing = "",
-  color = F.rule({ -875, 876 }, { "danger", "value", "good" }) }
+-- ALN: red under -875, green over 875; left out until known. The label
+-- green while aln has it locked (modules/align.lua)
+row2:widget { source = { "align", "aln.on" },
+  process = function(a, on) if a then return on and 2 or 1 end end,
+  format = function(s) if s then return s == 2 and (" " .. paint(theme.on, "ALN") .. " ") or " ALN " end end }
+-- The number with a lock just before it while locked, packed (align * 2,
+-- + 1 locked) so one compare sees either change; padded to 8 with the
+-- lock counted in, so nothing after it moves (8: TNL under row 1's PUP)
+local aln_rule = F.rule({ -875, 876 }, { "danger", "value", "good" })
+row2:value { source = { "align", "aln.on" }, w = 8, missing = "",
+  process = function(a, on) if a then return a * 2 + (on and 1 or 0) end end,
+  show = function(v) return (v % 2 == 1 and "🔒" or "") .. F.num(math.floor(v / 2)) end,
+  color = function(v) return aln_rule(math.floor(v / 2)) end }
 -- LVL: left out at 201 and up
 row2:value { source = "level", label = " LVL ", missing = "", process = P.below(201) }
 -- TNL: red under 300

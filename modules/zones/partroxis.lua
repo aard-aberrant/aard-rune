@@ -15,6 +15,7 @@
 --   mazenext          one step (or resume a speedrun a fight cut short)
 --   mazerun <mob>     auto-run to that mob's room (exact name, else a part,
 --                     case ignored; several matches: a picker of them)
+--   mazerun <n>       auto-run to room n (1-40)
 --   mazerun           on to the target a fight stopped, else a picker of
 --                     the rooms ahead
 --   mazeabort         stop an auto-run and forget its target
@@ -301,7 +302,7 @@ local function mazehere(args)
 end
 
 A.help("mazenext", "mazenext", "maze: one step on (or resume a speedrun a fight cut short) (partroxis)")
-A.help("mazerun", "mazerun [mob]", "maze: auto-run to that mob's room (a picker if several); bare: on to the target, or a picker (partroxis)")
+A.help("mazerun", "mazerun [mob|n]", "maze: auto-run to that mob's room (a picker if several), or to room n; bare: on to the target, or a picker (partroxis)")
 A.help("mazeabort", "mazeabort", "maze: stop an auto-run and forget its target (partroxis)")
 A.help("mazehere", "mazehere [n]", "maze: show or set the room number (partroxis)")
 A.help("mazeexit", "mazeexit", "maze: hunt elf, buy rock, drop rock (partroxis)")
@@ -332,14 +333,20 @@ local function pick(list)
 end
 
 -- mazerun: on to the target a fight stopped, else a picker of the rooms
--- ahead. mazerun <mob>: an exact name, else a part of one (case ignored); a
--- part matching several opens a picker of them
+-- ahead. mazerun <n>: room n. mazerun <mob>: an exact name, else a part of
+-- one (case ignored); a part matching several opens a picker of them
 A.alias.exact("mazerun", function(args)
   if not room then say("[maze] current room unknown - mazehere <number> first."); return end
   local q = trim(args):gsub("^[{\"'](.*)[}\"']$", "%1"):lower()   -- tt++ habit: {Insane Cheryb}
   if q == "" then
     if target then run_to(target); return end
     pick()
+    return
+  end
+  local num = tonumber(q:match("^#?(%d+)$"))
+  if num then
+    if not MOBS[num] then say("[maze] no room #" .. num .. " - the maze is #1 to #" .. #MOBS .. "."); return end
+    run_to(num)
     return
   end
   local hits, n_hits = {}, 0

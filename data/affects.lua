@@ -35,12 +35,14 @@
 --                         a minute)
 return {
   track = {
-    [71]  = { good = true,  label = "SANC", important = true },
+    [71]  = { good = true,  label = "SANC", important = true, only = {"Shaman", "Priest", "Bandit", "Ninja"}},
+    [180] = { good = true,  label = "WFRM", important = true, only = {"Sorcerer"}},
+    [525] = { good = true,  label = "PPRO", important = true, only = {"Sorcerer"}},
     [154] = { good = true,  label = "WOLF", only = { "Shaman" } },
     [72]  = { good = true,  label = "SHLD", important = true },
     [552] = { good = true,  label = "GFOC", only = { "Shaman" } },
     [518] = { good = true,  label = "GREV", only = { "Shaman" } },
-    [120] = { good = true,  label = "HGTN", important = true },   -- heighten senses (a skill)
+    -- [120] = { good = true,  label = "HGTN", important = true },   -- heighten senses (a skill)
     [66]  = { good = false, label = "POIS" },
     [65]  = { good = false, label = "DISE", also = { "green death" } },
     [29]  = { good = false, label = "CURS" },

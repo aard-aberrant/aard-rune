@@ -68363,7 +68363,7 @@ R	23628	nynewoods	tornado			The World Between Worlds
 X	23628	23633	d		
 X	23628	23576	shut eyes		
 X	23628	23629	u		
-R	23629	nynewoods	cloud1			Ascending a Celestial Staircase
+R	23629	nynewoods	cloud1	2		Ascending a Celestial Staircase
 X	23629	23628	d		
 X	23629	23630	u		
 R	23630	nynewoods	cloud1			Entering the Holy Heights
@@ -75032,7 +75032,11 @@ X	25350	25349	w
 R	25351					
 R	25352					
 R	25353					
-R	25354					
+R	25354	abend	mountain			Cliffs Above the Trail
+X	25354	25355	e		
+X	25354	25324	n		
+X	25354	38561	s		
+X	25354	25353	w		
 R	25355					
 R	25356					
 R	25357					
@@ -93594,7 +93598,6 @@ X	32419	32420	s
 X	32419	28909	u		
 X	32419	31122	w		
 R	32420	aylor	road_eastwest	2		Phoenix Square
-X	32420	34212	d		
 X	32420	32428	e		
 X	32420	32419	n		
 X	32420	32450	s		
@@ -109454,7 +109457,7 @@ X	38648	38647	e
 X	38648	38654	n		
 X	38648	38642	s		
 X	38648	38649	w		
-R	38649	fortune	space1			Injustice
+R	38649	fortune	space1	2		Injustice
 X	38649	38664	d		
 X	38649	38648	e		
 X	38649	38655	n		
@@ -109498,7 +109501,7 @@ X	38658	38652	s
 X	38658	38659	w		
 R	38659	fortune	hell1			Unworldliness
 X	38659	38658	e		
-R	38660	fortune	volcano	1		Predestination
+R	38660	fortune	volcano	3		Predestination
 R	38661	fortune	plain			Under the Dawn Sky
 X	38661	38662	d		
 X	38661	38561	u		
@@ -109508,10 +109511,10 @@ X	38662	38661	u
 R	38663	fortune	plain			Shades of Dusk
 X	38663	38572	d		
 X	38663	38662	u		
-R	38664	fortune	hell4			The Precious Past
+R	38664	fortune	hell4	2		The Precious Past
 X	38664	38665	d		
 X	38664	38649	u		
-R	38665	fortune	hell4			The Gift of the Present
+R	38665	fortune	hell4	2		The Gift of the Present
 X	38665	38666	d		
 X	38665	38664	u		
 R	38666	fortune	hell4			Gazing into the Future
@@ -125211,7 +125214,7 @@ X	55210	34395	w
 R	55212	manorville	inside		my porch	A subterranean cavern
 X	55212	55213	n		
 X	55212	44390	u		
-R	55213	manorville	inside		bcc runs 134 18-Nov 2015	An elegant underground home
+R	55213	manorville	inside		bcc runs 135 21-Nov 1403	An elegant underground home
 X	55213	32418	d		
 X	55213	55212	s		
 R	55225	manorville	inside			Before the TARDIS

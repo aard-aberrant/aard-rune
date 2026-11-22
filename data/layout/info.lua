@@ -62,10 +62,12 @@ local function quest(p)
   p:value { source = { "quest.on", "quest.killed", "quest.ends" }, every = 1,
     process = PQ.left, show = FQ.left, color = FQ.left_color }
   target(p, "quest", { "area", "room", "mob" })
+  p:widget { source = { "quest.on", "quest.maze" }, process = G.when, format = FC.maze }   -- (MAZE 23)
 end
 
 -- The campaign: targets and time left; the area ("k of n"); the room, or
--- "killed - cn for next"; the mob, with (MAZE) for the Partroxis maze and
+-- "killed - cn for next"; the mob, with (MAZE 23) for the Partroxis maze
+-- (its room, for mazerun 23) and
 -- (DEAD) while it hasn't repopped
 local function campaign(p)
   p:value { source = { "cp.on", "cp.count", "cp.ends" }, every = 1, process = PC.left, show = FC.left }
@@ -74,7 +76,7 @@ local function campaign(p)
   p:value { y = "next", source = { "cp.on", "cp.killed", "cp.room" }, process = PC.room,
     show = FC.room, color = FC.room_color }
   target(p, "cp", { "mob" })
-  p:indicator { source = { "cp.on", "cp.maze" }, text = " (MAZE)", colors = { [true] = theme.caution }, process = PC.flag }
+  p:widget { source = { "cp.on", "cp.maze" }, process = PC.flag, format = FC.maze }
   p:indicator { source = { "cp.on", "cp.dead" }, text = " (DEAD)", colors = { [true] = theme.danger }, process = PC.flag }
 end
 
@@ -98,6 +100,7 @@ local function account(p)
   local stats = {}
   for k, st in ipairs(PA.STATS) do stats[k] = "acct." .. st end
   stats[#stats + 1] = "acct.stat_min"
+  stats[#stats + 1] = "acct.stat_ignore"
   p:widget { y = "next", source = known(stats), process = G.gate(PA.low_stats), format = FA.low_stats }
 end
 
