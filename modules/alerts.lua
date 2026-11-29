@@ -2,8 +2,10 @@
 -- (data/layout/info.lua) flashes them.
 --   alerts.alert("crit"|"warn", secs, TITLE, text)   up for secs seconds
 --   alerts.clear(TITLE)                              taken off; true if it was up
--- A crit beeps. A second alert with the same title replaces the text of
--- the first. Within a level they play in turn, one published at a time.
+-- A crit beeps. Every alert, crit or warn, also sends a desktop
+-- notification "TITLE: text" (util.notify; shown when the terminal isn't
+-- focused - the user, 2026-11-28). A second alert with the same title
+-- replaces the text of the first, with no second notification. Within a level they play in turn, one published at a time.
 -- An alert's seconds count only while it is on the pane (data info.shown,
 -- the info pane's pick: "alert_crit" / "alert_warn"), so a crit covering a
 -- warn doesn't eat the warn's time; no info pane: they always count. The
@@ -56,6 +58,7 @@ function alerts.alert(lvl, secs, title, text)
   end
   q[#q + 1] = { title = title, text = text, left = secs }
   if lvl == "crit" then util.beep() end
+  util.notify(title .. ": " .. text)
   publish()
   if not ticking then
     ticking = true

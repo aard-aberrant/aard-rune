@@ -384,9 +384,9 @@ R	143	seaking	desert	1		Castle Treasury
 X	143	144	d		
 R	144	seaking	cloud3	1		Arcanist's Laboratory
 X	144	145	d		
-R	145	seaking	field	1		Sandy Shore
+R	145	seaking	field	3		Sandy Shore
 X	145	146	d		
-R	146	seaking	underwater	1		Sea King's Castle
+R	146	seaking	underwater	3		Sea King's Castle
 X	146	28439	n		
 X	146	147	s		
 R	147	seaking	ocean3	1		Sea King's Stables
@@ -401,19 +401,19 @@ R	151	seaking	chaos_sea			Under The Sea
 X	151	152	w		
 R	152	seaking	ocean2	2		Under Calm Seas
 X	152	153	d		
-R	153	seaking	shore			Under The Sea
+R	153	seaking	shore	2		Under The Sea
 X	153	154	e		
-R	154	seaking	underwater			Among the Wrecks
+R	154	seaking	underwater	2		Among the Wrecks
 X	154	155	u		
-R	155	seaking	shore			Living Tides
+R	155	seaking	shore	2		Living Tides
 X	155	156	d		
 R	156	seaking	shore	1		The Rocky Shallows
 X	156	157	n		
 R	157	seaking	rocks			The Island
 X	157	158	e		
-R	158	seaking	desert			Tide Pools
+R	158	seaking	desert	2		Tide Pools
 X	158	159	u		
-R	159	seaking	field			On The Shore
+R	159	seaking	field	2		On The Shore
 X	159	160	u		
 R	160	seaking	field	1		Under A Full Moon
 R	161	seaking	field			Washed Up On The Shore
@@ -4430,7 +4430,7 @@ X	1879	1876	s
 X	1879	1880	w		
 R	1880	mayhem	inside			Northern Part of the Balcony
 X	1880	1879	e		
-X	1880	1881	n		north;hunt lekoridr;north;hunt lekoridr;north;hunt lekoridr;open n;n
+X	1880	1881	n		open n;n
 X	1880	1878	w		
 R	1881	mayhem	inside			Hidden Passage
 X	1881	1883	e		
@@ -4460,7 +4460,9 @@ X	1888	1890	s
 R	1889	mayhem	inside			Room of Artifacts
 X	1889	1885	n		
 R	1890	mayhem	inside			In The Mist
+R	1891	mayhem	inside			In The Mist
 R	1892	mayhem	inside			In The Mist
+R	1893	mayhem	inside			In The Mist
 R	1894	mayhem	inside			In The Mist
 X	1894	1892	s		
 X	1894	1895	w		
@@ -17396,16 +17398,16 @@ R	5807	partroxis	inside			Draco
 X	5807	5818	s		
 R	5808	partroxis	inside	1		The Denouement
 X	5808	5809	n		
-R	5809	partroxis	inside			The Denouement
+R	5809	partroxis	inside	2		The Denouement
 X	5809	5810	n		
 X	5809	5808	s		
 R	5810	partroxis	inside			The Denouement
 X	5810	5811	n		
 X	5810	5809	s		
-R	5811	partroxis	inside			The Denouement
+R	5811	partroxis	inside	2		The Denouement
 X	5811	5810	s		
 R	5812	partroxis	inside	1		The Opus
-R	5813	partroxis	inside	1		The Partroxis
+R	5813	partroxis	inside	3		The Partroxis
 R	5814	partroxis	inside		Keys, Hendry > ELF > DWARF	The Opus
 R	5815	partroxis	inside	1		A Mountain Pass
 X	5815	5850	u		
@@ -17495,7 +17497,7 @@ R	5844	partroxis	inside			The Beach
 X	5844	5845	e		
 X	5844	5843	w		
 R	5845	partroxis	inside			Before the Palace
-X	5845	5846	e		
+X	5845	5846	e		open e;e
 X	5845	5844	w		
 R	5846	partroxis	inside			The Warloxan Palace
 X	5846	5847	d		
@@ -17529,10 +17531,10 @@ X	5854	5855	u
 R	5855	partroxis	inside			Above the Pass
 X	5855	5854	d		
 X	5855	5856	u		
-R	5856	partroxis	inside			Upper Arctarian
+R	5856	partroxis	inside	2		Upper Arctarian
 X	5856	5855	d		
 X	5856	5857	n		
-R	5857	partroxis	inside			Covenn's Castle
+R	5857	partroxis	inside	2		Covenn's Castle
 X	5857	5856	s		
 R	5858	partroxis	inside			A Ledge
 X	5858	5854	s		
@@ -48185,7 +48187,7 @@ R	14265	dunoir	inside			Luxurious Bedroom
 X	14265	14264	n		
 R	14266	dunoir	inside			Luxurious Bedroom
 X	14266	14264	s		
-R	14267	dunoir	inside			Resurrection chamber
+R	14267	dunoir	inside	2		Resurrection chamber
 X	14267	14264	w		
 R	14268	dunoir	inside			Deep in the heart of darkness
 X	14268	14269	d		
@@ -48231,7 +48233,7 @@ R	14282	dunoir	air	1		Flying over Lava
 R	14283	dunoir	air			Flying over Lava
 R	14285	dunoir	air	2		Flying over Lava
 R	14286	dunoir	air			Flying over Lava
-R	14287	dunoir	air			Flying over Lava
+R	14287	dunoir	air	2		Flying over Lava
 R	14288	dunoir	inside			Burning Tunnel
 X	14288	14289	s		
 X	14288	14287	w		
@@ -51524,7 +51526,7 @@ X	16092	16091	e
 X	16092	16093	w		
 R	16093	caravan	inside			The closet
 X	16093	16092	e		
-R	16094	caravan	inside			The Honeymoon Suite
+R	16094	caravan	inside	2		The Honeymoon Suite
 X	16094	16091	d		
 X	16094	16095	s		
 X	16094	16096	w		
@@ -53777,7 +53779,7 @@ X	16874	16862	u
 X	16874	16873	w		
 R	16875	deadlights	underground	1		The Room of Transcendental Passage
 X	16875	16876	w		
-R	16876	deadlights	underground	1		The Burial Grounds
+R	16876	deadlights	underground	3		The Burial Grounds
 X	16876	16875	e		
 X	16876	16877	n		
 X	16876	16878	w		
@@ -53792,8 +53794,11 @@ X	16879	16878	e
 X	16879	16880	s		
 R	16880	deadlights	underground			The Stone Lith
 X	16880	16879	n		
-R	16885	deadlights	forest	1		On the Surface
-R	16890	deadlights	underwater	1		An Underwater Chamber
+R	16882	deadlights	forest			On the Surface
+R	16885	deadlights	forest	3		On the Surface
+R	16887	deadlights	forest			On the Surface
+R	16888	deadlights	forest			On the Surface
+R	16890	deadlights	underwater	3		An Underwater Chamber
 X	16890	16891	n		
 X	16890	16894	s		
 R	16891	deadlights	underwater	3		An Underwater Chamber
@@ -53804,16 +53809,16 @@ X	16892	16893	n
 X	16892	16891	u		
 R	16893	deadlights	underwater	1		The Holding Chamber
 X	16893	16892	s		
-R	16894	deadlights	underwater	1		Deep in the Water
+R	16894	deadlights	underwater	3		Deep in the Water
 X	16894	16895	d		
 X	16894	16890	n		
-R	16895	deadlights	underwater	1		Deep in the Depths
+R	16895	deadlights	underwater	3		Deep in the Depths
 X	16895	16896	e		
 X	16895	16894	u		
-R	16896	deadlights	underwater	1		The Firing Chamber
+R	16896	deadlights	underwater	3		The Firing Chamber
 X	16896	16897	d		
 X	16896	16895	w		
-R	16897	deadlights	underwater	1		Deep Within
+R	16897	deadlights	underwater	3		Deep Within
 X	16897	16896	u		
 R	16898	deadlights	air	3		Beyond Centauri
 X	16898	16899	n		
@@ -53835,13 +53840,13 @@ X	16902	16901	n
 X	16902	16899	s		
 X	16902	16901	w		
 R	16903	deadlights	inside	3		Within the Domed Building
-R	16904	deadlights	inside	1		Incinerating in Magma
+R	16904	deadlights	inside	3		Incinerating in Magma
 X	16904	16907	d		
 X	16904	16905	u		
-R	16905	deadlights	inside	1		Through a Narrow Lava Tube
+R	16905	deadlights	inside	3		Through a Narrow Lava Tube
 X	16905	16904	d		
 X	16905	16906	n		
-R	16906	deadlights	inside			A Dead End
+R	16906	deadlights	inside	2		A Dead End
 X	16906	16905	s		
 R	16907	deadlights	inside	1		Incinerating in Magma
 X	16907	16908	e		
@@ -53849,11 +53854,11 @@ X	16907	16904	u
 R	16908	deadlights	inside			Through a Very Narrow Lava Tube
 X	16908	16909	e		
 X	16908	16907	w		
-R	16909	deadlights	inside	1		The Dome of Brilliance
+R	16909	deadlights	inside	3		The Dome of Brilliance
 X	16909	16911	d		
 X	16909	16910	e		
 X	16909	16908	w		
-R	16910	deadlights	inside	1		Inside the Broken Cleft
+R	16910	deadlights	inside	3		Inside the Broken Cleft
 X	16910	16909	w		
 R	16911	deadlights	inside	1		Formations of Wonder
 X	16911	16909	u		
@@ -53896,7 +53901,7 @@ X	16923	16921	e
 X	16923	16924	n		
 X	16923	16924	s		
 X	16923	16921	w		
-R	16924	deadlights	field			The Disappearing Firmament
+R	16924	deadlights	field	2		The Disappearing Firmament
 X	16924	16925	d		
 X	16924	16922	e		
 X	16924	16923	n		
@@ -64328,10 +64333,10 @@ X	19830	19834	e
 X	19830	19831	explore cave		
 X	19830	19828	n		
 X	19830	19823	w		
-R	19831	radiance	inside			An Old Rock Cave
+R	19831	radiance	inside	2		An Old Rock Cave
 X	19831	19830	escape cave		
 X	19831	19832	s		
-R	19832	radiance	inside			Farther Into the Cave
+R	19832	radiance	inside	2		Farther Into the Cave
 X	19832	19831	n		
 R	19833	radiance	inside	2		A Hole in the Cave
 X	19833	19832	wiggle		
@@ -64754,7 +64759,8 @@ X	20031	20026	d
 X	20031	20034	w		
 R	20033	gaardian	shop			The Archives
 X	20033	20030	s		
-R	20034					
+R	20034	gaardian	inside			Conference Room
+X	20034	20031	e		
 R	20035	gaardian	shop			Newsstand Storage Room
 X	20035	20029	w		
 R	20036	beer	forest			Eastern Woods
@@ -68143,7 +68149,7 @@ X	23562	23563	e
 X	23562	8741	n		
 X	23562	23565	s		
 X	23562	23561	w		
-R	23563	nynewoods	forest			A Strange Clearing
+R	23563	nynewoods	forest	2		A Strange Clearing
 X	23563	23564	s		
 X	23563	23562	w		
 R	23564	nynewoods	forest	2		Making Progress
@@ -68190,7 +68196,7 @@ X	23574	23575	n		open n;north
 X	23574	23573	s		
 R	23575	nynewoods	tunnel			The Throne Is Not A Game
 X	23575	23574	s		
-R	23576	nynewoods	tunnel			A Strange Museum
+R	23576	nynewoods	tunnel	2		A Strange Museum
 X	23576	23640	book		read the book
 X	23576	23619	chest		open the chest
 X	23576	23573	e		
@@ -68250,7 +68256,7 @@ X	23592	23576	museum		drop ticket
 X	23592	23597	n		
 X	23592	23593	s		
 X	23592	23595	w		
-R	23593	nynewoods	chessblack			The Remains of the Third Ring
+R	23593	nynewoods	chessblack	2		The Remains of the Third Ring
 X	23593	23600	e		
 X	23593	23592	n		
 X	23593	23594	w		
@@ -68359,7 +68365,7 @@ X	23626	23627	d
 X	23626	23623	s		
 R	23627	nynewoods	shop			A Musty Smelling Basement
 X	23627	23626	u		
-R	23628	nynewoods	tornado			The World Between Worlds
+R	23628	nynewoods	tornado	2		The World Between Worlds
 X	23628	23633	d		
 X	23628	23576	shut eyes		
 X	23628	23629	u		
@@ -68386,7 +68392,7 @@ X	23634	23635	w
 R	23635	nynewoods	hellinside			Eternal Squalor
 X	23635	23634	e		
 X	23635	23663	w		
-R	23636	nynewoods	hellinside			A Torturous Path
+R	23636	nynewoods	hellinside	2		A Torturous Path
 X	23636	23664	e		
 X	23636	23634	w		
 R	23637	nynewoods	graveyard			The End Of Everything
@@ -68475,7 +68481,7 @@ R	23662	nynewoods	cloud1			Protection and Peace
 X	23662	23632	w		
 R	23663	nynewoods	hellinside			Torture and Torment
 X	23663	23635	e		
-R	23664	nynewoods	hellinside			A Chaotic Corner
+R	23664	nynewoods	hellinside	2		A Chaotic Corner
 X	23664	23636	w		
 R	23665	nynewoods	forest			The Not-So-Wild West
 X	23665	23666	e		
@@ -69988,6 +69994,7 @@ X	24198	24199	s
 R	24199	ygg	inside			Den of Iniquity
 X	24199	24198	n		
 R	24200	ygg	quicksand	2		The Shore of Corpses
+X	24200	24229	'eat me		
 R	24201	ygg	inside			Descent into Muspellheim
 X	24201	24202	s		
 R	24202	ygg	inside			Trapped in the Inferno!
@@ -69998,6 +70005,8 @@ R	24203	ygg	inside			Mountainside
 X	24203	24202	d		
 R	24204	ygg	air	1		The Lake of Fire
 R	24205	ygg	air	2		The Lake of Fire
+R	24206	ygg	air			The Lake of Fire
+R	24207	ygg	air			The Lake of Fire
 R	24208	ygg	inside	2		A cavern beneath the lake
 X	24208	24205	u		
 R	24209	ygg	field	3		Aboard the Viking Longboat
@@ -70039,7 +70048,7 @@ X	24223	24224	e
 R	24224	ygg	forest			On a path
 X	24224	24225	u		
 X	24224	24223	w		
-R	24225	ygg	air			Upon the Sun's Highest Altar
+R	24225	ygg	air	2		Upon the Sun's Highest Altar
 X	24225	24224	d		
 X	24225	24187	enter portal		
 R	24226	ygg	inside			A Darkened Cave
@@ -75037,9 +75046,21 @@ X	25354	25355	e
 X	25354	25324	n		
 X	25354	38561	s		
 X	25354	25353	w		
-R	25355					
-R	25356					
-R	25357					
+R	25355	abend	trail_ew			A Moss Covered Trail
+X	25355	25356	e		
+X	25355	25325	n		
+X	25355	25385	s		
+X	25355	25354	w		
+R	25356	abend	mountain			Cliffs Above the Trail
+X	25356	25357	e		
+X	25356	25326	n		
+X	25356	25386	s		
+X	25356	25355	w		
+R	25357	abend	mountain			Rocky Shores of Abend
+X	25357	25358	e		
+X	25357	25327	n		
+X	25357	25387	s		
+X	25357	25356	w		
 R	25358	abend	mountain			Rocky Shoreline of Abend
 X	25358	25359	e		
 X	25358	25328	n		
@@ -77088,6 +77109,7 @@ R	26015	gwillim	flowers2	1		The Botanical Gardens
 X	26015	26016	n		
 X	26015	26007	s		open s;south
 R	26016	gwillim	flowers1	3		The Botanical Gardens
+R	26017	gwillim	flowers1			The Botanical Gardens
 R	26018	gwillim	flowers2			The Botanical Gardens
 R	26020	gwillim	flowers2			The Botanical Gardens
 R	26021	gwillim	flowers1			The Botanical Gardens
@@ -77184,10 +77206,10 @@ X	26062	26063	n
 X	26062	26061	s		
 R	26063	gwillim	city_underground	2		Rat's Throne
 X	26063	26062	s		
-R	26064	gwillim	city_underground			Gnawing Lane
+R	26064	gwillim	city_underground	2		Gnawing Lane
 X	26064	26065	e		
 X	26064	26061	w		
-R	26065	gwillim	city_underground			Rat City East Side
+R	26065	gwillim	city_underground	2		Rat City East Side
 X	26065	26066	n		open n;north
 X	26065	26067	s		open s;south
 X	26065	26064	w		
@@ -77195,7 +77217,7 @@ R	26066	gwillim	hut			Rat Hole Mansion
 X	26066	26065	s		
 R	26067	gwillim	hut			Medium Size Rat Hole
 X	26067	26065	n		
-R	26068	gwillim	city_underground			Disease Road
+R	26068	gwillim	city_underground	2		Disease Road
 X	26068	26061	e		
 X	26068	26069	w		
 R	26069	gwillim	city_underground			Rat City West Side
@@ -77204,7 +77226,7 @@ X	26069	26070	n		open n;north
 X	26069	26071	s		open s;south
 R	26070	gwillim	hut			Rat Hole Shack
 X	26070	26069	s		
-R	26071	gwillim	hut			Small Rat Hole
+R	26071	gwillim	hut	2		Small Rat Hole
 X	26071	26069	n		
 R	26072	gwillim	inside			The Faerie Queen's Private Quarters
 X	26072	26035	w		
@@ -78407,6 +78429,7 @@ R	26642	infamy	mist			Realm of Infamy
 R	26643	infamy	mist			Mound of Death
 R	26644	infamy	mist			Info Center
 R	26645					
+R	26646	infamy	mist			Realm of Infamy
 R	26647	infamy	mist			Huge Dark Cave
 R	26648	infamy	mist			Realm of Infamy
 R	26649	infamy	mist			Realm of Infamy
@@ -81989,7 +82012,7 @@ R	27881	conflict	inside			Thandeld's room
 X	27881	27880	s		
 R	27882	astral	inside			Standing under a night sky
 X	27882	25251	d		
-R	27883	astral	forest		sand in room of spirits (27911)	Dreaming
+R	27883	astral	forest		room of spirits for sand. give to insomniac	Dreaming
 X	27883	27890	e		
 X	27883	27888	n		
 X	27883	27884	s		
@@ -82056,6 +82079,7 @@ X	27910	27885	u
 R	27911	astral	mist			The Room of Spirits
 X	27911	27893	w		
 R	27912	astral	field	1		A Terrible Nightmare!
+R	27913	astral	field			The Path of Torment
 R	27915	astral	field	3		The Path of Torment
 X	27915	27912	n		
 R	27919	astral	air			Falling into Darkness
@@ -82786,7 +82810,7 @@ R	28264	prosper	inside			In Stalwart's Room
 X	28264	28263	d		
 R	28265	prosper	inside			In Brawn's Room
 X	28265	28254	d		
-R	28266	prosper	inside			At 'The Bridge'?
+R	28266	prosper	inside	2		At 'The Bridge'?
 X	28266	28252	d		
 R	28267	prosper	inside	1		In Moriarty's Room
 X	28267	28261	d		
@@ -84370,7 +84394,7 @@ X	28828	28833	e
 X	28828	28831	s		
 X	28828	28814	u		
 X	28828	28836	w		
-R	28829	wyrm	underground	1		The Pit of Insanity
+R	28829	wyrm	underground	3		The Pit of Insanity
 X	28829	28818	d		
 R	28830	wyrm	underground	3		Above The Ending
 X	28830	28829	d		
@@ -84382,7 +84406,7 @@ X	28832	28831	n
 R	28833	wyrm	underground			A Foreboding Hallway
 X	28833	28834	e		
 X	28833	28828	w		
-R	28834	wyrm	underground			A Foreboding Hallway
+R	28834	wyrm	underground	2		A Foreboding Hallway
 X	28834	28849	d		
 X	28834	28835	n		
 X	28834	28833	w		
@@ -107956,7 +107980,7 @@ X	38233	38232	e
 R	38234	titan	mountain		bring me in	A rocky ledge
 X	38234	8180	d		
 X	38234	38235	u		
-R	38235	titan	mountain			A large plateau
+R	38235	titan	mountain	2		A large plateau
 X	38235	38234	d		
 X	38235	38250	e		
 X	38235	38244	n		
@@ -107992,7 +108016,7 @@ X	38243	38244	e
 X	38243	38242	n		
 X	38243	38236	s		
 X	38243	38238	w		
-R	38244	titan	mountain			Rocky terrain
+R	38244	titan	mountain	2		Rocky terrain
 X	38244	38249	e		
 X	38244	38245	n		
 X	38244	38235	s		
@@ -108015,7 +108039,7 @@ X	38248	38253	e
 X	38248	38247	n		
 X	38248	38249	s		
 X	38248	38245	w		
-R	38249	titan	mountain			A shallow basin
+R	38249	titan	mountain	2		A shallow basin
 X	38249	38252	e		
 X	38249	38248	n		
 X	38249	38250	s		
@@ -108028,11 +108052,11 @@ X	38250	38235	w
 R	38251	titan	mountain			A windy corner
 X	38251	38252	n		
 X	38251	38250	w		
-R	38252	titan	mountain			The eastern edge
+R	38252	titan	mountain	2		The eastern edge
 X	38252	38253	n		
 X	38252	38251	s		
 X	38252	38249	w		
-R	38253	titan	mountain			A great view
+R	38253	titan	mountain	2		A great view
 X	38253	38252	s		
 X	38253	38248	w		
 R	38254	titan	mountain			A windy ledge
@@ -109333,11 +109357,11 @@ R	38612	fortune	hills	3		A Stalemate
 X	38612	38611	e		
 X	38612	38616	s		
 X	38612	38613	w		
-R	38613	fortune	hills	1		A Pierced Heart
+R	38613	fortune	hills	3		A Pierced Heart
 X	38613	38612	e		
 X	38613	38617	s		
 X	38613	38614	w		
-R	38614	fortune	swamp	1		At the Healer
+R	38614	fortune	swamp	3		At the Healer
 X	38614	38613	e		
 R	38615	fortune	field3	2		A Costly Battle
 X	38615	38611	n		
@@ -109468,7 +109492,7 @@ X	38650	38649	e
 X	38650	38656	n		
 X	38650	38644	s		
 X	38650	38651	w		
-R	38651	fortune	space1			Dormancy
+R	38651	fortune	space1	2		Dormancy
 X	38651	38650	e		
 X	38651	38657	n		
 X	38651	38645	s		
@@ -110000,7 +110024,7 @@ R	38835	icefall	insideice			Snowman King's Ice Cooler
 X	38835	38824	n		
 R	38836	icefall	icemount	1		King of the Kill
 X	38836	38837	w		
-R	38837	icefall	cloud2			King of the Kill
+R	38837	icefall	cloud2	2		King of the Kill
 X	38837	38838	n		
 R	38838	icefall	icehills	1		King of the Kill
 X	38838	38839	w		
@@ -115091,7 +115115,9 @@ X	40941	40940	s
 R	40943	cats	plain			On a fence
 X	40943	40956	d		
 X	40943	40947	n		
-R	40944					
+R	40944	cats	inside			On top of the kennel
+X	40944	40919	d		
+X	40944	40947	w		
 R	40945	cats	inside			Quarantine
 X	40945	40925	s		
 R	40946	cats	inside			Inside a kennel
@@ -118068,7 +118094,7 @@ R	43806	crynn	hellinside	2		Chambers of Anger
 X	43806	43805	e		
 X	43806	43807	s		
 X	43806	43805	w		
-R	43807	crynn	chessblack			Bloodied Halls
+R	43807	crynn	chessblack	2		Bloodied Halls
 X	43807	43806	n		
 X	43807	43808	s		
 R	43808	crynn	stairs			A Wicked Staircase
@@ -118182,7 +118208,7 @@ X	43837	43831	s
 X	43837	43829	w		
 R	43838	crynn	rocks			A Muddy Shelter
 X	43838	43831	u		
-R	43839	crynn	temple	1		The Church
+R	43839	crynn	temple	3		The Church
 X	43839	43841	e		
 X	43839	43840	n		
 X	43839	43842	s		
@@ -119338,6 +119364,7 @@ R	44516	manorville	field			Before an old stone fence
 X	44516	55281	e		
 X	44516	44517	n		
 X	44516	44429	s		
+X	44516	55804	w		
 R	44517	manorville	ice			The Rtwoa Plains
 X	44517	44518	n		
 X	44517	44516	s		
@@ -119929,7 +119956,7 @@ X	45726	45725	e
 X	45726	45727	n		
 X	45726	45727	s		
 X	45726	45725	w		
-R	45727	fury	dark			Floating Down the Spiral
+R	45727	fury	dark	2		Floating Down the Spiral
 X	45727	45728	e		
 X	45727	45726	n		
 X	45727	45726	s		
@@ -124368,8 +124395,10 @@ R	49962	cove	forest			Wading through the soggy muskeg
 X	49962	49963	n		
 X	49962	49961	s		
 R	49963	cove	tunnel			The lip of a ravine
+X	49963	49964	follow him		
 X	49963	49962	s		
-R	49964	cove	bloodyroom	1		_\\|The Ravine of Bones|/_
+R	49964	cove	bloodyroom	3		_\\|The Ravine of Bones|/_
+X	49964	49963	leave ravine		
 R	49965	cove	forest			To the berry patch
 X	49965	49966	e		
 X	49965	49955	w		
@@ -125214,7 +125243,7 @@ X	55210	34395	w
 R	55212	manorville	inside		my porch	A subterranean cavern
 X	55212	55213	n		
 X	55212	44390	u		
-R	55213	manorville	inside		bcc runs 135 21-Nov 1403	An elegant underground home
+R	55213	manorville	inside		bcc runs 138 27-Nov 1920	An elegant underground home
 X	55213	32418	d		
 X	55213	55212	s		
 R	55225	manorville	inside			Before the TARDIS
@@ -125407,7 +125436,8 @@ X	55763	50101	e
 R	55764					
 R	55765	bootcamp	city			Survival Lessons In Rangering
 X	55765	50101	n		
-R	55766					
+R	55766	bootcamp	city			Training Beneath The Great Trees
+X	55766	50101	u		
 R	55774					
 R	55775	manorville	inside			
 X	55775	44514	d		
@@ -125415,3 +125445,11 @@ X	55775	55774	n
 R	55782					
 R	55793	alagh	underground			Below the spooky forests
 R	55794	gelidus	inside			Inside the sand castle
+R	55803	manorville	mist			The Unashed Garden
+X	55803	32418	d		
+X	55803	55804	s		
+X	55803	55805	u		
+R	55804	manorville	inside			A Gate Overgrown with Green
+X	55804	44516	e		
+X	55804	55803	n		
+R	55805					

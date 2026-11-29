@@ -1,10 +1,13 @@
 -- Manorville (your home's zone) - only while you're in it
 -- (modules/zones/loader.lua). Nothing of it exists outside manorville.
---   restock          anywhere in manorville: count the medkit, then walk to each
---                    shop whose item is short of its count, buy what's
---                    missing and put it in the medkit; at the end, count
---                    again and say, then g home (travel's home routine)
---   restock check    count and say what would be bought
+--   restock          anywhere in manorville: count the medkit and your free
+--                    space (weight); room for all that's missing (each
+--                    item taken as 1 item and 1 weight): walk to each shop
+--                    whose item is short, buy, and at the end put it all in
+--                    the medkit, count again and say, then g home (travel's
+--                    home routine). Not enough room: say how short, and walk
+--                    to the first short item's shop to sell
+--   restock check    count and say what would be bought, and the room
 --   restock stop     stop (anything already sent still happens)
 -- Your character's section of data/player.lua, read from the file at each
 -- restock (not declared with modules/player.lua - /player doesn't list
@@ -22,17 +25,24 @@
 -- removed, is the entry's name, any case - or, for an entry with no name,
 -- holds its item word (fugu: "{::(Fugu)::}"). The keyword alone often isn't
 -- in the name (201heal is "Better Heal Potion", seen live 2026-11-20).
--- Buying: "buy <n> <item>", then "put all.<item> <medkit>" (both seen to
--- work, the user 2026-11-20) - the put 2 s after, unless the game said
--- "You can't carry any of those.": that stops the restock where you are.
+-- The room: a hidden "weight" (the user's paste, 2026-11-22):
+--   (a blank line)
+--   Weight :  1065 of 1901
+--   Items  :  1066 of 1187  (1074 real items)
+-- free = the second number less the first, for each; the blank before it
+-- hidden too. Weight can be negative (-517 of 1901, seen 2026-11-22). The room is the smaller free one.
+-- Buying: "buy <n> <item>" at each shop, 2 s apart, then at the end
+-- "put all.<item> <medkit>" for each (both seen to work, the user
+-- 2026-11-20). "You can't carry any of those." within the 2 s stops the
+-- restock where you are - what was bought stays in your inventory.
 -- The walks leave this zone: while a restock runs, the script stays loaded
 -- (A.keep at each zone change), and goes at the first change after.
 -- Never in a fight (the user: no commands in combat): restock won't start,
 -- and a fight on the way stops it - nothing more is sent. A shop not
 -- reached in 120 s (a walk stopped short) stops it too.
 -- Cost: nothing per line; GMCP room.info and char.status each run one test
--- while you're in manorville (or a restock runs). The row reader exists
--- only while a count's reply comes in.
+-- while you're in manorville (or a restock runs). The row reader and the
+-- weight reader exist only while their reply comes in.
 local A = ...
 
 local util = require("lib.util")
@@ -111,6 +121,42 @@ local function count(id, list, cb)
   rune.send_raw("invdata " .. id)
 end
 
+-- Your free space -------------------------------------------------------
+
+local on_room         -- cb(items_free, weight_free) waiting for weight's reply
+local room_line       -- its reader: exists only while the reply is out
+local weight_free     -- read from the Weight line, until the Items line
+local no_room_reply = util.slot()
+
+local function room_off() if room_line then room_line:remove(); room_line = nil end end
+
+local function room_left(cb)
+  on_room, weight_free = cb, nil
+  room_off()
+  room_line = rune.trigger.starts("", function(_, ctx)
+    local c = ctx.line:clean()
+    if not weight_free then
+      if util.blank(c) then return false end   -- the reply's blank line before it
+      local w, wmax = c:match("^Weight%s*:%s*(%-?%d+) of (%-?%d+)")
+      if not w then return end
+      weight_free = tonumber(wmax) - tonumber(w)
+      return false
+    end
+    local i, imax = c:match("^Items%s*:%s*(%-?%d+) of (%-?%d+)")
+    if not i then return end
+    room_off()
+    no_room_reply.stop()
+    local f = on_room
+    on_room = nil
+    if f then f(tonumber(imax) - tonumber(i), weight_free) end
+    return hide(ctx)
+  end, { name = "restock_weight", priority = 5 })
+  no_room_reply.start(10, function()
+    if on_room then on_room = nil; room_off(); warn("[restock] no reply to weight - stopped.") end
+  end)
+  rune.send_raw("weight")
+end
+
 -- The run --------------------------------------------------------------
 
 local legs    -- { { item, vnum, n } ... } still to do; nil: no restock running
@@ -134,9 +180,9 @@ end
 
 local next_leg
 
--- The buy alone, then 2 s for the game's refusal ("You can't carry any of
+-- The buy, then 2 s for the game's refusal ("You can't carry any of
 -- those.", seen live 2026-11-20): it stops the restock where you are -
--- no put, no next shop, no g. No refusal: the put, then the next shop
+-- no next shop, no put, no g. No refusal: the next shop
 local function buy()
   if game.state == 8 then stop("you're fighting at the " .. leg.item .. " shop"); return end
   arrive.stop()
@@ -148,7 +194,6 @@ local function buy()
   end, "restock_refused", 2)
   bought.start(2, function()
     if leg ~= l then return end
-    rune.send_raw("put all." .. l.item .. " " .. run.kit)
     leg = nil
     next_leg()
   end)
@@ -159,6 +204,11 @@ function next_leg()
   if not leg then
     legs = nil
     local r = run
+    -- everything bought: into the medkit, each item once
+    local seen = {}
+    for _, t in ipairs(r.todo) do
+      if not seen[t.item] then seen[t.item] = true; rune.send_raw("put all." .. t.item .. " " .. r.kit) end
+    end
     -- the count first (its reply before home's lines), then g home
     count(r.id, r.list, function(got)
       report(r.list, got, "done: ")
@@ -186,8 +236,8 @@ end, { name = "restock_fight" })
 
 -- leaving manorville mid-restock: stay till it's done; else nothing left over
 A.on_unload(function()
-  if legs or on_count then A.keep(); return end
-  arrive.stop(); bought.stop(); no_reply.stop(); row_off()
+  if legs or on_count or on_room then A.keep(); return end
+  arrive.stop(); bought.stop(); no_reply.stop(); row_off(); no_room_reply.stop(); room_off()
 end)
 
 -- What restock needs from your section, checked: kit, id, list - or nil
@@ -222,27 +272,47 @@ A.alias.exact("restock", function(args)
     return
   end
   if what ~= "" and what ~= "check" then warn("[restock] restock [check | stop]"); return end
-  if legs or on_count then warn("[restock] already running - restock stop first."); return end
+  if legs or on_count or on_room then warn("[restock] already running - restock stop first."); return end
   if what == "" and game.state == 8 then warn("[restock] not while fighting."); return end
   local kit, id, list = settings()
   if not kit then return end
   count(id, list, function(got)
-    local todo, plan = {}, {}
+    local todo, plan, total = {}, {}, 0
     for _, e in ipairs(list) do
       local n = e.want - (got[e.item] or 0)
       if n > 0 then
         todo[#todo + 1] = { item = e.item, vnum = e.vnum, n = n }
         plan[#plan + 1] = "buy " .. n .. " " .. e.item .. " at " .. e.vnum
+        total = total + n
       end
     end
     report(list, got, "medkit: ")
     if #todo == 0 then say("[restock] nothing to buy."); return end
     say("[restock] " .. table.concat(plan, "; ") .. (what == "check" and " (check only)." or "."))
-    if what == "check" then return end
-    if game.state == 8 then warn("[restock] you're fighting - not started."); return end
-    legs, run = todo, { kit = kit, id = id, list = list }
-    next_leg()
+    -- each item taken as 1 item and 1 weight
+    room_left(function(items_free, weight_free)
+      local room = math.min(items_free, weight_free)
+      local free = string.format("room for %d items, %d weight", items_free, weight_free)
+      if total > room then
+        warn(string.format("[restock] %d to buy, %s - free %d more%s.", total, free, total - room,
+          what == "check" and "" or ", then restock again"))
+        if what == "check" then return end
+        if game.state == 8 then warn("[restock] you're fighting - not going to the shop."); return end
+        local shop = todo[1].vnum
+        if M.here == shop then say("[restock] you're at the shop (" .. shop .. ") - sell here."); return end
+        say("[restock] going to the shop (" .. shop .. ") to sell.")
+        T.go_vnum(shop, "the shop")
+        return
+      end
+      say(string.format("[restock] %d to buy, %s - enough.", total, free))
+      if what == "check" then return end
+      if game.state == 8 then warn("[restock] you're fighting - not started."); return end
+      local all = {}   -- the legs are used up as they go; the puts need them all
+      for k, t in ipairs(todo) do all[k] = t end
+      legs, run = todo, { kit = kit, id = id, list = list, todo = all }
+      next_leg()
+    end)
   end)
 end)
 A.help("restock", "restock [check | stop]",
-  "(in manorville) top the medkit up to data/player.lua's restock counts: walk to each short item's shop, buy, put away, g home; check: only count")
+  "(in manorville) top the medkit up to data/player.lua's restock counts: check your room (weight), walk to each short item's shop, buy, put it all away, g home - not enough room: go to the shop to sell; check: only count")

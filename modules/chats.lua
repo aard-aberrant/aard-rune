@@ -134,12 +134,21 @@ end, { name = "remote_social" })
 -- log) to a line of dashes: a span hides it as it comes and shows it again
 -- without the blank lines, all at once at its end. Typed or by f, the same.
 -- The header is matched from its leading dashes, so it costs what an
--- anchored pattern does. No closing line within 40: shown at that point
+-- anchored pattern does. No closing line within 40: shown at that point.
+-- Then each after_finger(fn) is called with the player's name, lower case
+-- (modules/pnotes.lua: your notes on them)
+local after = {}
 rune.trigger.regex("^-+ Player : ", function(_, ctx)
   for _, l in ipairs(ctx.lines) do
     if not util.blank(l:clean()) then rune.echo(l:raw()) end
   end
+  local name = ctx.lines[1] and ctx.lines[1]:clean():match("Player : (%a+)")
+  if name then
+    for _, fn in ipairs(after) do fn(name:lower()) end
+  end
 end, { name = "chats_finger", gag = true, span = { to = "^-+$", max = 40 } })
 
 
-return {}
+return {
+  after_finger = function(fn) after[#after + 1] = fn end,
+}

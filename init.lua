@@ -120,6 +120,8 @@ require("modules.align")        -- aln: alignment lock, gok to hold it
 require("modules.quiet")        -- a fight's xp and gold on one line at its end, tells reminder, skinning hidden
 require("modules.bcc")          -- bcc, bcc find: Black Claw Crag (the fight: modules/zones/blackclaw.lua)
 require("modules.spup")         -- spup, spn, spq: hosting spellups
+require("modules.pnotes")       -- pnote: notes on players, shown after finger
+require("modules.batch")        -- batch brew / scribe: blanks from the medkit, made ones back in
 require("modules.alias")        -- /alias, /unalias: your own aliases, kept in aliases.txt - after the
                                 -- config's aliases, so a clash leaves the config's in place
 require("modules.zones.loader") -- modules/zones/<zone>.lua, only while you're in that zone

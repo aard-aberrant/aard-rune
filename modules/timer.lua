@@ -4,7 +4,7 @@
 --   timer clear             cancel it
 -- When it runs out the message shows in the main window and the info pane
 -- flashes it black on red for FLASH seconds, with a beep (alerts.alert crit,
--- title TIMER), and a desktop notification "Timer: <message>" (util.notify).
+-- title TIMER - its desktop notification "TIMER: <message>" too).
 -- Nothing shows while it counts down. A running timer survives /reload (rune.store).
 -- Not ported: timer repop (not wanted, 2026-11-07).
 
@@ -33,8 +33,7 @@ local function fire()
   t = nil
   store(false)
   util.err("[timer] " .. msg)
-  alerts.alert("crit", FLASH, "TIMER", msg)
-  util.notify("Timer: " .. msg)
+  alerts.alert("crit", FLASH, "TIMER", msg)   -- its notification too
 end
 
 local function start(ends, msg)

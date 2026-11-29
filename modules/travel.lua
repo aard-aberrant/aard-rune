@@ -1,7 +1,9 @@
 -- Travel: routes over the map (modules/mapper.lua), the walk, and the commands
 --   g            the home routine
---   g <area>     an area only (picker if several; runto if the map has no route).
---                From inside it: home, then back to its entrance
+--   g <area>     an area (picker if several; runto if the map has no route).
+--                From inside it: home, then back to its entrance. No area
+--                matches: a labelled room (label starting with it) - the
+--                one in this area, else the one anywhere; several: a picker
 --   ga <text>    this area: a label starting with it, else a room name. Nearest,
 --                walked - never home or a portal
 --   find [text]  anywhere: labels, areas, room names, a vnum. One match goes
@@ -994,7 +996,12 @@ end
 
 -- g: the home routine. g <area>: an area - exact zone or keyword, else part
 -- of a name (a picker if several). An area the map can't route to (not
--- mapped, or no mapped way in) falls back to the game's runto, from home
+-- mapped, or no mapped way in) falls back to the game's runto, from home.
+-- No area matches: the rooms with a label starting with it (the user,
+-- 2026-11-22) - just one in this area: there (others elsewhere or not);
+-- none here and just one elsewhere: there; else (several here, or none
+-- here and several elsewhere): a picker of the rooms. Any route - home and
+-- portals too, unlike ga
 rune.alias.exact("g", function(args)
   local text = trim(args):lower()
   -- (not "return rune.send_raw": an alias's return value is run as a command)
@@ -1003,11 +1010,27 @@ rune.alias.exact("g", function(args)
     return
   end
   local zones = areas_matching(text)
-  if not zones[1] then
-    warn("[travel] g: no area matches \"" .. text .. "\" - ga for this area, find for anywhere.")
+  if zones[1] then go_zones(zones, text, "\"" .. text .. "\""); return end
+  local labs, n = labels_matching(text)
+  if n == 0 then
+    warn("[travel] g: no area or label matches \"" .. text .. "\" - find " .. text .. " searches room names too.")
     return
   end
-  go_zones(zones, text, "\"" .. text .. "\"")
+  local hr = M.here and M.rooms[M.here]
+  local zone = hr and hr.area ~= "" and hr.area or nil
+  local here_c, else_c = {}, {}   -- one choice per labelled room
+  for name, vnums in pairs(labs) do
+    for _, v in ipairs(vnums) do
+      local r = M.rooms[v]
+      local c = { text = name, desc = "label, " .. area_label(r and r.area) .. " (" .. v .. ")",
+                  set = { [v] = true }, what = "label " .. name }
+      if zone and r and r.area == zone then here_c[#here_c + 1] = c else else_c[#else_c + 1] = c end
+    end
+  end
+  local one = #here_c == 1 and here_c[1] or (#here_c == 0 and #else_c == 1 and else_c[1])
+  if one then T.go_nearest(one.set, one.what); return end
+  for _, c in ipairs(else_c) do here_c[#here_c + 1] = c end
+  choose("g", here_c)
 end)
 
 -- To an area by zone, as g <area> does (for qx, modules/quest.lua)
@@ -1186,7 +1209,7 @@ end
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("g", "g [area]", "bare: the home routine; with an area: go there (a picker if several match)")
+help.add("g", "g [area|label]", "bare: the home routine; with an area: go there (a picker if several match); no area matches: a labelled room - the one here, else the one anywhere; several: a picker")
 help.add("ga", "ga <text>", "this area: the nearest room labelled or named <text>, walked")
 help.add("find", "find [text]", "anywhere: labels, areas, room names, a vnum - one match goes there, several open a picker")
 help.add("mf", "mf [text]", "as find, but shows the route instead of walking it, and copies it to the clipboard (3n2e;open north;north)")

@@ -13,7 +13,10 @@
 --                                 attack (aa: data/player.lua's paoe) once,
 --                                 before the attack - if its cooldown
 --                                 (paoe's cooldown, tracked by modules/affects.lua)
---                                 is over; none named: no check. Only while
+--                                 is over; none named: no check - and you
+--                                 have the hp (aoe_min_hp in your
+--                                 subclass's player section, default
+--                                 1500). Only while
 --                                 ac is on; can be set while it's off.
 --                                 Leaving the area it was turned on in
 --                                 (GMCP room.info's zone - recall and
@@ -95,10 +98,23 @@ result = rune.trigger.regex(
   end, { name = "autocast_result" })
 result:disable()
 
--- The opener: the area attack, if its cooldown is over
+-- The opener: the area attack, if its cooldown is over and you have the
+-- subclass's aoe_min_hp (default DEF_AOE_MIN_HP; GMCP char.vitals' hp, not
+-- known yet: no check)
+local player = require("modules.player")   -- aoe_min_hp
+player.needs("modules.autocast", {
+  aoe_min_hp = { "ac aoe opens a fight only with at least this much hp (default 1500)", optional = true },
+}, { subclass = true })
+local DEF_AOE_MIN_HP = 1500
 local function opener()
   local c, rec = combat.paoe()
   if not c or (rec and affects.ready(rec) == false) then return end
+  local C = player.class() or {}
+  local min = tonumber(C.aoe_min_hp) or DEF_AOE_MIN_HP
+  if game.hp and game.hp < min then
+    say("[ac] no aoe - " .. game.hp .. " hp, under " .. min .. ".")
+    return
+  end
   rune.send_raw(c)
 end
 
@@ -210,7 +226,7 @@ rune.alias.exact("ac2", function() use("sec") end)
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
 help.add("ac", "ac", "autocast on/off (a toggle): in a fight, the attack set by ac1 / ac2 / ac cast (primary at load) once a round, at the melee round - the AC1 / AC2 / AC* light")
-help.add("ac aoe", "ac aoe", "toggle: as a fight starts, ac opens with your area attack (aa) if its cooldown is over - the AOE light; off when you leave the area")
+help.add("ac aoe", "ac aoe", "toggle: as a fight starts, ac opens with your area attack (aa) if its cooldown is over and you have aoe_min_hp (default 1500) - the AOE light; off when you leave the area")
 help.add("ac1", "ac1", "ac casts your primary attack (k), turning ac on if it's off - the AC1 light")
 help.add("ac2", "ac2", "ac casts your secondary attack (kk), turning ac on if it's off - the AC2 light")
 help.add("ac cast", "ac cast <command> | <hit>", "ac casts a command of your own this session (<hit>: its word after \"Your \" in the damage line) - the AC* light; ac1 / ac2 go back")

@@ -3,8 +3,8 @@
 -- "2XP 15" bright yellow / "2QP 15" bright red
 -- with minutes left (rounded up), a dim label when off, always 6 columns.
 -- A bonus going from off to on flashes the info pane yellow for FLASH s
--- (alerts.alert warn, titles 2XP / 2QP) and sends a desktop notification
--- ("2XP for 15 minutes", util.notify). The end times are kept in
+-- (alerts.alert warn, titles 2XP / 2QP - its desktop notification too:
+-- "2XP: Double experience for 15 minutes"). The end times are kept in
 -- rune.session, so a /reload keeps the lights and its resync doesn't flash.
 -- At login (and /reload) a hidden double resyncs both. A double you type
 -- goes to the game as typed (double hist too) and doesn't touch the lights.
@@ -60,8 +60,7 @@ local NAME = { dxp = "double.xp", dqp = "double.qp" }
 local function set(k, mins)
   local now = os.time()
   if mins > 0 and ends[k] <= now then
-    alerts.alert("warn", FLASH, TITLE[k], string.format(MINS[k], mins))
-    util.notify(TITLE[k] .. " for " .. mins .. " minutes")
+    alerts.alert("warn", FLASH, TITLE[k], string.format(MINS[k], mins))   -- its notification too
   end
   ends[k] = mins > 0 and now + mins * 60 or 0
   rune.session.set(k .. "_until", tostring(ends[k]))

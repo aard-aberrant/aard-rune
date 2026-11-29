@@ -5,7 +5,9 @@
 --             file's, default incomplete healing) while the tick (game.tick()) is
 --             6 s or more away, sleep at 2, wake a second after the tick.
 --             HP above 95%: the ring(s) it replaced go back on, the regen
---             ring back in the bag
+--             ring back in the bag - unless the tick is under SLEEP_END
+--             (15) s away: then it ends asleep, the regen ring on (waking
+--             takes it off, as below)
 --   rh stop   stop now - the regen ring stays on
 --   sleep     the regen ring on, then sleep
 -- Waking however you do (GMCP state leaving 9, asleep) with the regen ring
@@ -113,8 +115,17 @@ local function fail(why)
   warn("[rh] stopped - " .. why .. ". The regen ring is still on.")
 end
 
+-- Done. The tick close: asleep for it, the regen ring still on (the user,
+-- 2026-11-29); waking takes the ring off (rheal_woke, below)
+local SLEEP_END = 15
 local function finish()
   stop()
+  local ticks = game.tick()
+  if ticks and ticks < SLEEP_END and game.state ~= 8 then
+    say(string.format("[rh] done - HP %d%%. Tick in %d s - sleeping with the regen ring on.", hp_pct(), ticks))
+    rune.send_raw("sleep")
+    return
+  end
   regen_off()
   say(string.format("[rh] done - HP %d%%.", hp_pct()))
 end

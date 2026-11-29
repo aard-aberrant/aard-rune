@@ -17,7 +17,8 @@
 --                 spellup <name> and smile <name>
 --   spq [clear]   the queue, or empty it
 -- Before each person: su + vis (so you're up yourself), and under 20% mana
--- qs until 60% ("You do not have that item." pauses: spup resume).
+-- a mana potion (modules/quaff.lua, as qs) until 60%; none of your list left
+-- pauses (spup resume).
 -- Game text, all of it (tt++'s patterns; cancel's "The magic on X cannot
 -- be cancelled." confirmed live there). Each reader exists only while it's
 -- waiting - added, then removed:
@@ -38,6 +39,7 @@ local game = require("modules.game")      -- name, mana, room
 local tags = require("modules.tags")      -- spn's look: the room's people
 local travel = require("modules.travel")   -- the walk there
 local aliases = require("modules.aliases")   -- su
+local drink = require("modules.quaff").drink -- mana potions, from your list
 
 local say, warn, trim = util.say, util.warn, util.trim
 
@@ -243,13 +245,11 @@ end
 
 local function idle() return #queue == 0 and not cur and not S.quaffing end
 
-local stop_qs   -- below
 local function session_end()
   cancel_session_timers()
   clock.stop()
   S.on, S.phase, S.paused, S.quaffing = false, nil, false, false
   smiles(false)
-  if stop_qs then stop_qs() end
   say("[spup] session over.")
 end
 
@@ -305,24 +305,24 @@ local function arrived()
 end
 
 -- qs, then a look at mana 2 s later: under FULL another, else on
+-- (modules/quaff.lua: the first of your mana list the medkit has; none
+-- left pauses)
 local function quaff()
   S.quaffing = true
-  if not stop_qs then
-    local t = rune.trigger.exact("You do not have that item.", function()
+  drink("mana", function(ok)
+    if not S.quaffing then return end   -- the session ended meanwhile
+    if not ok then
       S.quaffing, S.paused = false, true
-      stop_qs()
       warn("[spup] out of mana potions - paused, the queue is kept. Get more, then spup resume.")
-    end, { name = "spup_qs" })
-    stop_qs = function() t:remove(); stop_qs = nil end
-  end
-  rune.send("qs")
-  later(2, function()
-    if not S.quaffing then return end
-    if mana_pct() < FULL then quaff(); return end
-    S.quaffing = false
-    if stop_qs then stop_qs() end
-    drain()
-  end)
+      return
+    end
+    later(2, function()
+      if not S.quaffing then return end
+      if mana_pct() < FULL then quaff(); return end
+      S.quaffing = false
+      drain()
+    end)
+  end, "[spup]")
 end
 
 function drain()

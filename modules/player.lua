@@ -22,7 +22,11 @@
 --   player.fill(text)          -- {key} in an alias -> its value; {get key}
 --                                 -> "get <item> <medkit>" for a consumable
 --                                 ("eat fugu": the item is after the verb;
---                                 medkit "": nothing). nil, key if one's missing
+--                                 medkit "": nothing). nil, key if one's missing.
+--                                 A key that's a list (heal, mana, moves):
+--                                 its first
+--   player.list(key)           -- a key that's one command or a list, as a
+--                                 list (modules/quaff.lua); nil, warned, if missing
 --   player.on_change(fn)       fn() after /player set, unset or save (a
 --                                 module that keeps a value it read)
 -- /player                        the declared keys: module, why, value now
@@ -176,6 +180,7 @@ function P.fill(text)
   local s, gone, dropped = section() or {}, nil, false
   local function get(key)
     local v = s[key]
+    if type(v) == "table" and type(v[1]) == "string" then v = v[1] end   -- a list: its first
     if type(v) ~= "string" then gone = gone or key; return nil end
     return v
   end
@@ -189,6 +194,22 @@ function P.fill(text)
   -- a {get key} with no medkit left an empty command: its ";" goes too
   if dropped then out = out:gsub(";%s*;", ";"):gsub("^%s*;%s*", ""):gsub("%s*;%s*$", "") end
   return out
+end
+
+-- A key that's one command or a list of them, best first (heal, mana,
+-- moves - modules/quaff.lua): always a list; nil after a warning when
+-- missing or not strings
+function P.list(key)
+  local v = (section() or {})[key]
+  if type(v) == "string" then return { v } end
+  if type(v) == "table" and v[1] then
+    for _, c in ipairs(v) do
+      if type(c) ~= "string" then warn("[player] " .. key .. " in " .. FILE .. ": a list of commands, each a string."); return nil end
+    end
+    return v
+  end
+  warn_missing(key)
+  return nil
 end
 
 -- The required keys missing now: { "key (module)" ... }

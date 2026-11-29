@@ -16,6 +16,10 @@ return {
     medkit    = "medkit",
     medkit_id = "3203683980",   -- ident medkit: its Id (invdata needs it)
 
+    -- batch brew / scribe <short>[1-4] [n]: short name -> spell
+    brew   = { inco = "incomplete healing" },
+    scribe = { inco = "incomplete healing" },
+
     -- slignment shifts
     align_good = "gok good",
     align_evil = "gok evil",
@@ -29,7 +33,10 @@ return {
     },
 
     -- consumables: the verb, then the item
-    heal  = "quaff '201heal potion'",   -- 201heal alone also matches 201healscroll
+    -- (a list: best first - qa takes the first the medkit has)
+    heal  = { "quaff 'potion incompletehealing'",   -- brewed (batch brew inco)
+              "recite 'scroll incompletehealing'",
+              "quaff '201heal'" },           -- 201heal alone also matches 201healscroll
     mana  = "quaff 201mana",
     moves = "quaff 80refresh",
 
