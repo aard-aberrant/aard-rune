@@ -199,22 +199,29 @@ end, { name = "minimap_dark" })
 -- no map block, state 12, the failed steps, then its room.info again at 12
 -- - and RUNNING stayed up. A moving run always reports a new room: the same
 -- room twice in a row at 12 with no block since means the run stopped
--- here - a silent map instead of RUNNING. Cost: a compare per room.info
+-- here - a silent map instead of RUNNING. Cost: a compare per room.info,
+-- a flag per room.wrongdir
 -- A run that never leaves (5e straight into a wall - seen live 2026-11-16,
 -- debug minimap): the three failed steps came before state 12, then
 -- "Too many run errors.", then one room.info at 12 for the room whose map
 -- was already shown - and RUNNING stayed up. A room.info at 12 for the
 -- room on screen keeps its map: a moving run's always names a new room
+-- Only a failed step between the two counts (seen live 2026-11-30, debug
+-- minimap: a moving run's room.info can come twice for one room - 878 mid
+-- run, 28804 at a walk's start - and the silent map's reply came at the
+-- run's end as a second block, its blank lines shown). The stopped runs
+-- of 2026-11-16 had their failed steps (room.wrongdir) in between
 local last_info   -- the previous room.info's vnum
+local wrongdir = false   -- a room.wrongdir since the last room.info
 rune.gmcp.on("room.info", function()
   local s, num = game.state, game.room.num
   local same = num ~= nil and num ~= -1 and num == map_num
   local fresh = block_seen
   block_seen = false
-  local repeated = num ~= nil and num ~= -1 and num == last_info
-  last_info = num
+  local repeated = num ~= nil and num ~= -1 and num == last_info and wrongdir
+  last_info, wrongdir = num, false
   if s == 12 and repeated and not fresh then
-    if dbg.on then dbg.log(string.format("room.info %s again at 12, no block: the run stopped here - silent map", tostring(num))) end
+    if dbg.on then dbg.log(string.format("room.info %s again at 12 after a failed step, no block: the run stopped here - silent map", tostring(num))) end
     minimap.refresh()
     return
   end
@@ -295,6 +302,7 @@ game.on_login(minimap.refresh)
 -- it, and the next room.info at 12 brings RUNNING back if the run goes on.
 -- Cost: one flag check per room.wrongdir
 rune.gmcp.on("room.wrongdir", function()
+  wrongdir = true
   if not stale or game.state == 8 then return end   -- mid-fight: the fight's end asks
   stale = false
   if dbg.on then dbg.log("room.wrongdir with RUNNING up: silent map") end

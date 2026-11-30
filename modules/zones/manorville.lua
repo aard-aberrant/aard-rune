@@ -9,6 +9,8 @@
 --                    to the first short item's shop to sell
 --   restock check    count and say what would be bought, and the room
 --   restock stop     stop (anything already sent still happens)
+--   arriving home    the home chores (travel's T.home_chores: gulp, the
+--                    bank), hidden - every arrival
 -- Your character's section of data/player.lua, read from the file at each
 -- restock (not declared with modules/player.lua - /player doesn't list
 -- these, and a /player set doesn't reach them):
@@ -53,6 +55,11 @@ local M = require("modules.mapper")        -- where you are
 local T = require("modules.travel")        -- the walks, g
 
 local say, warn, hide = util.say, util.warn, util.hide
+
+-- Home (data/portals.lua's home_vnum): the chores - gulp, the bank - each
+-- time you arrive (the user, 2026-11-30: every arrival, however you came;
+-- typed home while there: travel does them on "already in your home")
+A.on_room(T.cfg.home_vnum, T.home_chores)
 
 -- Your section of data/player.lua, read now; nil after a warning
 local function section()

@@ -201,55 +201,20 @@ rune.alias.exact("qx", function()
   target.go()
 end)
 
--- qc: home, quest complete, gulp (tt++ modules/paths.tin). The quest's reply
--- shows; gulp's is hidden. Its reply has no tag, so it is sent between two
--- eqdata, and everything from the first {eqdata} to the second {/eqdata}
--- is hidden, then the blank line(s) after it (the one before stays as the
--- break). Off again whatever came: 30 s after qc is typed (the game can
--- lag well past 10 s - seen 2026-11-09, after a fight), cut to 10 s once
--- the first {eqdata} arrives, so a lost {/eqdata} hides 10 s at most
-local qc_closes = nil   -- nil: not hiding; else {/eqdata} lines still to come
-local qc_line = util.group(true)   -- one catch-all, only while qc runs
-local qc_timeout = util.slot()
-local function qc_off()
-  qc_line.set(false)
-  qc_closes = nil
-  travel.home_done()   -- a g or qc typed meanwhile
-end
-qc_line.add("starts", "", function(_, ctx)
-  local clean = ctx.line:clean()
-  if not qc_closes then
-    if clean == "{eqdata}" then
-      qc_closes = 2
-      qc_timeout.start(10, qc_off)
-      return false
-    end
-    return
-  end
-  if clean == "{/eqdata}" then
-    qc_closes = qc_closes - 1
-    if qc_closes == 0 then
-      qc_timeout.stop()
-      qc_off()
-      util.eat_blanks(clean)
-    end
-  end
-  return false
-end, { name = "quest_qc_quiet", priority = 1 })
-
--- One at a time, with g's home routine too (modules/travel.lua's note): one
--- typed while the other runs waits for it
-travel.home_busy(qc_line.is_on)
+-- qc: home, then quest complete (tt++ modules/paths.tin), its reply shown.
+-- The home chores (gulp, the bank, hidden) come from arriving home
+-- (modules/zones/manorville.lua's A.on_room; travel's T.home_chores - and
+-- typed while home, on "You are already in your home!"). While the chores'
+-- lines are hidden, a qc waits for them (travel.home_after). In a
+-- no-recall room: to the nearest room allowing home first (travel.walk_out)
 local function qc()
   if travel.home_after(qc, "[quest] qc") then return end
-  qc_closes = nil
-  qc_line.set(true)
-  qc_timeout.start(30, qc_off)
-  rune.send_raw("home\nquest complete\neqdata\ngulp\neqdata")
+  if travel.walk_out(qc, "[quest] qc") then return end
+  travel.send_home("quest complete")
 end
 rune.alias.exact("qc", function() qc() end)
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
 help.add("qx", "qx", "go to the quest mob: makes it the target, goes to its area, then its room")
-help.add("qc", "qc", "home, quest complete, gulp - the chores hidden")
+help.add("qc", "qc", "home, then quest complete; home's chores (gulp, the bank) run on arrival, hidden; in a no-recall room it gets to the nearest one allowing home first (walking, or a portal)")

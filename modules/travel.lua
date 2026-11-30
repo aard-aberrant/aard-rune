@@ -1,5 +1,7 @@
 -- Travel: routes over the map (modules/mapper.lua), the walk, and the commands
---   g            the home routine
+--   g            the home routine - in a no-recall room, after getting to
+--                the nearest room allowing home, walking or by portal
+--                (T.walk_out; qc too)
 --   g <area>     an area (picker if several; runto if the map has no route).
 --                From inside it: home, then back to its entrance. No area
 --                matches: a labelled room (label starting with it) - in
@@ -226,6 +228,11 @@ end
 -- reach, and the rooms GMCP room.info has reported since (one per move) -
 -- so a failed step can be named
 local plan
+-- What waited for a walk (T.walk_out) runs just after the arrival's GMCP
+-- room.info, not inside it: the home routine run there took that same
+-- message for home's reply ("landed in Calm Air - not home", seen live
+-- 2026-11-30, the chores dropped)
+local function after_arrival(fn) rune.timer.after(0.05, fn) end
 local alas = false   -- an "Alas, you cannot go that way." during this walk's run
 
 -- The commands for a route, plain moves run together: each stretch of
@@ -401,7 +408,7 @@ function T.send_paced(assumed)
     return
   end
   p.pos = pos
-  if pos >= #p.rooms then plan = nil; return end   -- there
+  if pos >= #p.rooms then plan = nil; if p.done then after_arrival(p.done) end; return end   -- there
   -- steps not sent yet whose room you're already past: skipped
   while p.paced[1] and p.paced[1].k <= pos do table.remove(p.paced, 1) end
   local nxt = p.paced[1]
@@ -427,7 +434,12 @@ rune.gmcp.on("room.info", function()
   local seen = plan.seen
   if v and v ~= seen[#seen] and v ~= (#seen == 0 and plan.from or nil) then seen[#seen + 1] = v end
   -- arrived: the last room, or as many moves as planned
-  if v == plan.rooms[#plan.rooms] or #seen >= #plan.rooms then plan = nil; return end
+  if v == plan.rooms[#plan.rooms] or #seen >= #plan.rooms then
+    local done = plan.done
+    plan = nil
+    if done then after_arrival(done) end   -- what waited for the walk (T.walk_out)
+    return
+  end
   if plan.paced then T.send_paced() end
 end, { name = "travel_walk_rooms" })
 
@@ -857,43 +869,20 @@ local function try_limited(zone, fallback)
   rune.send_raw(cmds[1])
 end
 
--- The home routine: home's room shows; its chores (gulp, the bank -
--- everything after the first home command) are hidden, then modules/eq.lua's
--- hidden eqdata refreshes what's worn. The game answers in order, so the
--- chores' output is everything between the {/roomchars} tag that ends
--- home's room and the {/eqdata} tag that ends eqdata's reply - found by
--- the tags, not the replies' wording. Already home: no room, but "You are
--- already in your home!" (seen live 2026-11-07), shown, then the same.
--- Home in the dark (heighten senses off): no room tags, but "You see
--- nothing but darkness..." (seen live 2026-11-09), shown, then the same. No
--- room otherwise (home refused): nothing is hidden but eqdata. It ends at {/eqdata}; 10 s if that never comes
--- Only home is sent at first; the chores and eqdata wait until you're
--- confirmed home: GMCP room.info with home_vnum, or "You are already in
--- your home!". Refused, or the first room.info after it isn't home (from
--- some areas home lands elsewhere first - Aylor, seen live 2026-11-13):
--- the routine ends at once, nothing more sent (the user, 2026-11-13 - a
--- refused home sent gulp and the bank anyway). No timeout before that (the
--- user: a 10 s one held the next g); instead nothing is hidden and nothing
--- else waits until it's confirmed, and a new g replaces it. The darkness
--- line doesn't confirm: there, room.info must
-local quiet_line = util.group(true)   -- one catch-all, only while it's needed
-local quiet = { hiding = false, timer = util.slot(), unconfirmed = false }
-local function quiet_off()
-  quiet.unconfirmed = false
-  quiet_line.set(false)
-  T.home_done()
-end
--- Not home: the routine stops, nothing more sent
-local function not_home(why)
-  if not quiet.unconfirmed then return end
-  quiet_off()
-  warn("[travel] g: " .. why .. " - not home, the chores weren't sent.")
-end
-function home_refused() not_home("home refused") end
--- Home confirmed: the chores, then eqdata (whose reply ends the hiding)
--- The bank at home: one transaction to leave home_gold on hand - from the
--- gold GMCP char.worth last said you carry (modules/game.lua). Not known yet:
--- deposit all, then withdraw it (two, as before)
+-- The home chores (gulp, the bank - home_cmds after the first, then one
+-- bank transaction): run on every arrival at home_vnum (the user,
+-- 2026-11-30 - modules/zones/manorville.lua's A.on_room), and when home is
+-- typed there ("You are already in your home!", seen live 2026-11-07).
+-- Sent between two eqdata - the first also refreshes what's worn for
+-- modules/invmon.lua (eq.check_worn) - and everything from the first
+-- {eqdata} to the second {/eqdata} is hidden, then the blank after: the
+-- chores' replies have no tags. Not the room's text, nor a reply sent
+-- before them (qc's quest complete), whatever order GMCP and the room
+-- text come in. Off 30 s after they're sent whatever came, 10 s after the
+-- first {eqdata}.
+-- The bank: one transaction to leave home_gold on hand - from the gold
+-- GMCP char.worth last said you carry (modules/game.lua). Not known yet:
+-- deposit all, then withdraw it (two)
 local function bank_cmd()
   local want = tonumber(T.cfg.home_gold)
   if not want then return nil end
@@ -902,58 +891,151 @@ local function bank_cmd()
   if gold > want then return "deposit " .. (gold - want) end
   if gold < want then return "withdraw " .. (want - gold) end
 end
-local function at_home()
-  if not quiet.unconfirmed then return end
-  quiet.unconfirmed = false
-  local rest = {}
-  for i = 2, #T.cfg.home_cmds do rest[#rest + 1] = T.cfg.home_cmds[i] end
-  rest[#rest + 1] = bank_cmd()
-  if rest[1] then rune.send_raw(table.concat(rest, "\n")) end
-  quiet.timer.start(10, quiet_off)
-  if not eq.check_worn() then quiet_off() end   -- no {/eqdata} coming: hide nothing
+
+local chores_line = util.group(true)   -- one catch-all, only while chores run
+local chores = { on = false, closes = nil, timer = util.slot() }
+-- /debug roomscript (shared with modules/zones/loader.lua's arrivals)
+local rdbg = require("lib.debug").topic("roomscript", "room scripts (A.on_room, the home chores): each arrival, what ran, what was hidden")
+local function rlog(s) if rdbg.on then rdbg.log(s) end end
+
+-- With /debug roomscript on, during a g or qc trip (from its start until
+-- 3 s after the chores end, 30 s at most): the lines the game sends, a
+-- line per run of shown or HIDDEN ones - its count, its blanks, its first
+-- and last text ("HIDDEN 27 (15 blank): <MAPSTART> ... <MAPEND>"); a run is
+-- logged when the next one starts, so it can follow other debug lines.
+-- Two output hooks, one before the triggers (priority 1; trigger handling
+-- is Rune's 100) and one after (200, which a hidden line never reaches:
+-- Rune's own log works so). Nothing exists outside such a trip
+local watch = { hooks = nil, pending = nil, run = nil, stop = util.slot() }
+local function short(t)
+  if t == "" then return "(blank)" end
+  return #t > 40 and (t:sub(1, 40) .. "...") or t
 end
-rune.gmcp.on("room.info", function()
-  if not quiet.unconfirmed then return end
-  if game.room.num == T.cfg.home_vnum then at_home()
-  else not_home("landed in " .. tostring(game.room.name)) end
-end, { name = "travel_home_arrived" })
-quiet_line.add("starts", "", function(_, ctx)
+local function run_flush()
+  local r = watch.run
+  if not r then return end
+  watch.run = nil
+  local text = r.first and (r.last ~= r.first and (short(r.first) .. " ... " .. short(r.last)) or short(r.first))
+  local blanks = r.blanks > 0 and (r.blanks == r.n and " blank" or (" (" .. r.blanks .. " blank)")) or ""
+  rdbg.log("lines " .. r.what .. " " .. r.n .. blanks .. (text and (": " .. text) or ""))
+end
+local function add_line(what, t)
+  local r = watch.run
+  if r and r.what ~= what then run_flush(); r = nil end
+  if not r then r = { what = what, n = 0, blanks = 0 }; watch.run = r end
+  r.n = r.n + 1
+  if t == "" then r.blanks = r.blanks + 1 else r.first = r.first or t; r.last = t end
+end
+local function pending_hidden()
+  if watch.pending then add_line("HIDDEN", watch.pending); watch.pending = nil end
+end
+local function watch_off()
+  if not watch.hooks then return end
+  pending_hidden()
+  run_flush()
+  for _, h in ipairs(watch.hooks) do h:remove() end
+  watch.hooks = nil
+  watch.stop.stop()
+  rdbg.log("lines: watch off")
+end
+local function watch_lines(secs)
+  if not rdbg.on then return end
+  watch.stop.start(secs or 30, watch_off)
+  if watch.hooks then return end
+  rdbg.log("lines: watching (runs of shown / HIDDEN)")
+  watch.hooks = {
+    rune.hooks.on("output", function(line)
+      pending_hidden()
+      watch.pending = util.trim(line:clean())
+    end, { name = "roomscript_lines_in", priority = 1 }),
+    rune.hooks.on("output", function()
+      if watch.pending then add_line("shown", watch.pending); watch.pending = nil end
+    end, { name = "roomscript_lines_out", priority = 200 }),
+  }
+end
+
+local function chores_off(why)
+  rlog("home chores: hiding off (" .. (why or "done") .. ")")
+  if watch.hooks then watch.stop.start(3, watch_off) end
+  chores.on, chores.closes = false, nil
+  chores.timer.stop()
+  chores_line.set(false)
+  T.home_done()   -- a g or qc typed meanwhile
+end
+chores_line.add("starts", "", function(_, ctx)
   local clean = ctx.line:clean()
-  if clean:find("^{/eqdata}") then
-    quiet_off()
-    return   -- modules/eq.lua hides it, and the blank after
-  end
-  if not quiet.hiding then
-    if clean == "{/roomchars}" or clean == "You are already in your home!"
-      or clean:find("^You see nothing but darkness%.%.%.%s*$") then
-      quiet.hiding, quiet.first = true, true
+  if not chores.closes then
+    if clean == "{eqdata}" then
+      chores.closes = 2
+      chores.timer.start(10, function() chores_off("no second {/eqdata} in 10 s") end)
+      rlog("home chores: first {eqdata} - hiding from here")
+      return false
     end
-    if clean == "You are already in your home!" then at_home() end
     return
   end
-  if quiet.unconfirmed then return end   -- no chores sent yet: nothing to hide
-  -- The blank line that follows a room shows, as when you walk in
-  if quiet.first then
-    quiet.first = false
-    if util.blank(clean) then return end
+  if clean == "{/eqdata}" then
+    chores.closes = chores.closes - 1
+    rlog("home chores: {/eqdata}, " .. chores.closes .. " to go")
+    if chores.closes == 0 then
+      chores_off()
+      util.eat_blanks(clean)
+    end
   end
   return false
-end, { name = "travel_home_quiet", priority = 1 })
+end, { name = "travel_home_chores", priority = 1 })
 
--- One at a time: the routine and qc (modules/quest.lua) each hide lines
--- up to an eqdata reply, with one hider each and modules/eq.lua's one waiting
--- eqdata. A g sent while one runs used to switch the first one's hiding
--- off (seen live 2026-11-09: rapid g showed the bank lines), and a qc
--- could have its quest reply hidden as a g's chores. So while either runs,
--- a g or qc typed waits (the user, 2026-11-11 - it used to be refused):
--- held here, not sent, and run as the one running ends. One waits at most;
--- a later one replaces it. T.home_busy(fn): fn() is true while that one
--- runs; its owner calls T.home_done() as it ends
+function T.home_chores()
+  if chores.on then rlog("home chores: already running - not sent again"); return end
+  local cmds = {}
+  for i = 2, #T.cfg.home_cmds do cmds[#cmds + 1] = T.cfg.home_cmds[i] end
+  cmds[#cmds + 1] = bank_cmd()
+  if not cmds[1] then rlog("home chores: nothing to send"); return end
+  chores.on, chores.closes = true, nil
+  chores_line.set(true)
+  chores.timer.start(30, function() chores_off("no {eqdata} in 30 s") end)
+  rlog("home chores: sent eqdata; " .. table.concat(cmds, "; "):gsub("\n", "; ") .. "; eqdata")
+  rune.send_raw("eqdata\n" .. table.concat(cmds, "\n"))
+  if not eq.check_worn() then rune.send_raw("eqdata") end   -- the closing one, either way
+end
+
+-- Home sent (g, qc): already there, the game says so and no room comes -
+-- the chores then. Waited for until the next GMCP room.info (an arrival:
+-- the room's own on_room does the rest) or a refusal; nothing exists
+-- while not waiting
+local await
+local function await_off()
+  if await then await.t:remove(); await.g:remove(); await = nil end
+end
+function home_refused() if await then rlog("home: refused") end; await_off() end
+function T.send_home(extra)
+  await_off()
+  await = {
+    t = rune.trigger.exact("You are already in your home!", function()
+      rlog("home: already there - the chores now")
+      await_off()
+      T.home_chores()
+    end, { name = "travel_home_already" }),
+    g = rune.gmcp.on("room.info", function()
+      rlog("home: a room came (" .. tostring(game.room.num) .. ") - no longer waiting for \"already home\"")
+      await_off()
+    end, { name = "travel_home_await" }),
+  }
+  watch_lines()
+  rlog("home: sent " .. T.cfg.home_cmds[1] .. (extra and (", " .. extra) or ""))
+  rune.send_raw(T.cfg.home_cmds[1] .. (extra and ("\n" .. extra) or ""))
+end
+
+-- One at a time: while the chores' lines are hidden, a g or qc typed
+-- waits (the user, 2026-11-11 - it used to be refused; a second hider
+-- showed the bank lines, seen live 2026-11-09): held here, not sent, and
+-- run as the chores end. One waits at most; a later one replaces it.
+-- T.home_busy(fn): fn() is true while another one runs; its owner calls
+-- T.home_done() as it ends
 local busy = {}
 local waiting   -- the g or qc typed while one ran
 function T.home_busy(fn) busy[#busy + 1] = fn end
 function T.home_running()
-  if quiet_line.is_on() and not quiet.unconfirmed then return true end
+  if chores.on then return true end
   for _, on in ipairs(busy) do if on() then return true end end
   return false
 end
@@ -961,7 +1043,7 @@ end
 function T.home_after(fn, who)
   if not T.home_running() then return false end
   waiting = fn
-  say(who .. ": waiting for the last g or qc to finish.")
+  say(who .. ": waiting for the home chores to finish.")
   return true
 end
 function T.home_done()
@@ -971,12 +1053,37 @@ function T.home_done()
   fn()
 end
 
+-- In a no-recall room (data 2 or 3): the cheapest way to a room that
+-- allows home - exits, or a portal where the room allows one (the held
+-- default portal is one "enter", to 38701) - then fn() there: a state
+-- where the next move can be made (the user, 2026-11-30: qc and bare g
+-- used to send home where the game refuses it). Returns true if it took
+-- over (on the way, or no way out - warned); false: home works here, go on.
+-- A walk that goes wrong never calls fn: what it says is the news
+function T.walk_out(fn, who)
+  local from = M.here
+  local r = from and M.rooms[from]
+  if not blocks(r, "2", "3") then return false end
+  local found, prev, how = T.search(from, function(x)
+    local q = M.rooms[x]
+    return q and not blocks(q, "2", "3")
+  end)
+  if not found then
+    warn(who .. ": this room doesn't allow home, and the map has no way to one that does.")
+    return true
+  end
+  watch_lines()
+  say(who .. ": no home here - to the nearest room that allows it first.")
+  local chain, rooms = T.path(prev, how, found)
+  send_walk(chain, rooms, "a room that allows home")
+  if plan then plan.done = fn end
+  return true
+end
+
 local function home_routine()
   if T.home_after(home_routine, "[travel] g") then return end
-  quiet.timer.stop()   -- an unconfirmed g before this one is replaced
-  quiet.hiding, quiet.unconfirmed = false, true
-  quiet_line.set(true)
-  rune.send_raw(T.cfg.home_cmds[1])
+  if T.walk_out(home_routine, "[travel] g") then return end
+  T.send_home()
 end
 T.home = home_routine   -- g, for other modules (restock's way back)
 
@@ -1242,7 +1349,7 @@ end
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("g", "g [area|label|vnum|room]", "universal go - bare: the home routine; with an area: go there (a picker if several match); no area matches: a labelled room - in this area as ga does (nearest, walked), else the one anywhere; several elsewhere: a picker; a number: that vnum; else rooms named with it")
+help.add("g", "g [area|label|vnum|room]", "universal go - bare: the home routine (in a no-recall room, after getting to the nearest one allowing home - walking, or a portal); with an area: go there (a picker if several match); no area matches: a labelled room - in this area as ga does (nearest, walked), else the one anywhere; several elsewhere: a picker; a number: that vnum; else rooms named with it")
 help.add("ga", "ga <text>", "this area: the nearest room labelled or named <text>, walked")
 help.add("gnom", "gnom", "the gnome airship (not on the map)")
 help.add("13s", "13s, 3e2n ...", "speedwalk: a count and a direction letter, run together")
