@@ -1,14 +1,14 @@
--- map record: record what you do to get from one room to the next, then
--- write the exits it needs (require("modules.maprec"); the commands run from
--- modules/minimap.lua's map alias).
---   map record            start recording (on already: the plan so far)
---   map record stop       stop, and show the plan
---   map record cancel     stop, and throw the recording and plan away
---   map plan              show the plan: numbered changes to the map
---   map edit <n> <cmds>   change an entry's commands (";"-separated); the
---                         exit's name is the last one
---   map drop <n|all>      take an entry (or all) out of the plan
---   map apply             write the plan to the map. An
+-- map plan record: record what you do to get from one room to the next,
+-- then write the exits it needs (require("modules.maprec"); the commands
+-- run from modules/minimap.lua's map alias, all under map plan).
+--   map plan record            start recording (on already: the plan so far)
+--   map plan record stop       stop, and show the plan
+--   map plan record cancel     stop, and throw the recording and plan away
+--   map plan [show]            show the plan: numbered changes to the map
+--   map plan edit <n> <cmds>   change an entry's commands (";"-separated);
+--                              the exit's name is the last one
+--   map plan drop <n|all>      take an entry (or all) out of the plan
+--   map plan apply             write the plan to the map. An
 --                         entry whose room already has other exits to the
 --                         same place opens a picker: the exit you choose
 --                         sends the commands, the others are removed (a
@@ -31,7 +31,8 @@
 --     of that name going somewhere else
 -- Bare "look", "l", "exits", "map", "scan" and blank lines are left out.
 -- A line a module sent (a heal, a spell) or a chat can get in: the plan
--- shows every entry's commands, and map edit fixes them before map apply.
+-- shows every entry's commands, and map plan edit fixes them before map
+-- plan apply.
 -- Rooms with vnum -1 and maze rooms (GMCP details "maze") never get
 -- exits, as in modules/mapper.lua.
 --
@@ -157,7 +158,7 @@ end
 
 local function show_plan()
   if #S.plan == 0 then say("[map] the plan is empty."); return end
-  say("[map] plan - map apply writes it, map edit / map drop change it:")
+  say("[map] plan - map plan apply writes it, map plan edit / drop change it:")
   for i, p in ipairs(S.plan) do
     local r = mapper.rooms[p.from]
     local e = r and r.exits[p.name]
@@ -166,7 +167,7 @@ local function show_plan()
       room_label(p.to), p.name, p.cmds:lower() ~= p.name and ("  sends " .. p.cmds) or ""))
     local o = others(p)
     if #o > 0 then
-      rune.echo("        also there from here: " .. table.concat(o, ", ") .. " - map apply asks which one to keep")
+      rune.echo("        also there from here: " .. table.concat(o, ", ") .. " - map plan apply asks which one to keep")
     end
   end
 end
@@ -188,7 +189,7 @@ function cmd.record(rest)
     say("[map] recording and plan thrown away.")
     return
   elseif rest ~= "" then
-    warn("[map] map record [stop|cancel]")
+    warn("[map] map plan record [stop|cancel]")
     return
   end
   if S.on then
@@ -202,14 +203,14 @@ function cmd.record(rest)
   say("[map] recording from " .. room_label(S.room) .. ".")
 end
 
-function cmd.plan() show_plan() end
+function cmd.show() show_plan() end
 
 function cmd.edit(rest)
   local n, cmds = rest:match("^(%d+)%s+(.+)$")
   local p = S.plan[tonumber(n or "")]
-  if not p then warn("[map] map edit <n> <cmds> - n from map plan, cmds \";\"-separated"); return end
+  if not p then warn("[map] map plan edit <n> <cmds> - n from map plan, cmds \";\"-separated"); return end
   local list = util.split(cmds)
-  if #list == 0 then warn("[map] map edit: no commands."); return end
+  if #list == 0 then warn("[map] map plan edit: no commands."); return end
   p.cmds, p.name = table.concat(list, ";"), exit_name(list[#list])
   show_plan()
 end
@@ -221,7 +222,7 @@ function cmd.drop(rest)
     return
   end
   local i = tonumber(rest)
-  if not i or not S.plan[i] then warn("[map] map drop <n|all> - n from map plan"); return end
+  if not i or not S.plan[i] then warn("[map] map plan drop <n|all> - n from map plan"); return end
   table.remove(S.plan, i)
   show_plan()
 end
@@ -298,18 +299,20 @@ function cmd.apply()
   ask(queue, 1)
 end
 
-R.subs = { record = true, plan = true, edit = true, drop = true, apply = true }
-
-function R.command(sub, rest)
-  cmd[sub](trim(rest or ""))
+-- map plan <sub> [rest]: bare, the plan
+function R.command(args)
+  local sub, rest = trim(args or ""):match("^(%S*)%s*(.-)$")
+  if sub == "" then sub = "show" end
+  if not cmd[sub] then warn("[map] map plan [record [stop|cancel] | show | edit <n> <cmds> | drop <n|all> | apply]"); return end
+  cmd[sub](trim(rest))
 end
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("map record", "map record [stop|cancel]", "record what you do to get past rooms; stop shows the exits it would write")
-help.add("map plan", "map plan", "the exits map record would write")
-help.add("map edit", "map edit <n> <cmds>", "change a planned exit's commands (\";\"-separated, the last one names it)")
-help.add("map drop", "map drop <n|all>", "take an entry (or all) out of the plan")
-help.add("map apply", "map apply", "write the plan to the map")
+help.add("map plan", "map plan [show]", "the exits map plan record would write")
+help.add("map plan record", "map plan record [stop|cancel]", "record what you do to get past rooms; stop shows the exits it would write")
+help.add("map plan edit", "map plan edit <n> <cmds>", "change a planned exit's commands (\";\"-separated, the last one names it)")
+help.add("map plan drop", "map plan drop <n|all>", "take an entry (or all) out of the plan")
+help.add("map plan apply", "map plan apply", "write the plan to the map")
 
 return R

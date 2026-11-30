@@ -3376,7 +3376,7 @@ R	1443	amazon	inside			The weapons and armor hut
 X	1443	1442	w		
 R	1444	amazon	inside			The magic hut
 X	1444	1442	e		
-R	1445	amazon	city			Path to the Castle 
+R	1445	amazon	city			Path to the Castle
 X	1445	1446	n		
 X	1445	1442	s		
 R	1446	amazon	city			Outside Queen Melosa's Castle
@@ -4311,7 +4311,7 @@ X	1841	1832	n
 R	1842	blackrose	forest			A Cave Entrance
 X	1842	1843	d		
 X	1842	1818	w		
-R	1843	blackrose	underground			A Stone Hallway
+R	1843	blackrose	underground	2		A Stone Hallway
 X	1843	1846	d		
 X	1843	1845	e		
 X	1843	1842	u		
@@ -4365,7 +4365,7 @@ R	1859	blackrose	underground			Slave Quarters
 X	1859	1857	w		
 R	1860	blackrose	underground			Slave Quarters
 X	1860	1857	e		
-R	1861	blackrose	underground			A Stone Hallway
+R	1861	blackrose	underground	2		A Stone Hallway
 X	1861	1864	d		
 X	1861	1862	e		
 X	1861	1846	u		
@@ -4699,8 +4699,10 @@ X	2017	2019	e
 X	2017	2015	n		
 X	2017	2020	s		
 X	2017	2018	w		
-R	2018					
-R	2019					
+R	2018	lemdagor	inside			Miranda's Quarters
+X	2018	2017	e		
+R	2019	lemdagor	inside			Gonzalo Taelen's Quarters
+X	2019	2017	w		
 R	2020	lemdagor	inside			The Guest Chamber
 X	2020	2017	n		
 R	2021	lemdagor	inside			On a broad landing
@@ -4757,7 +4759,13 @@ X	2035	2037	n
 X	2035	1968	s		
 X	2035	2037	u		
 X	2035	2036	w		
-R	2036					
+R	2036	lemdagor	inside			A Mysterious End of a Narrow Tunnel
+X	2036	2035	d		
+X	2036	2035	e		
+X	2036	2035	n		
+X	2036	2035	s		
+X	2036	2035	u		
+X	2036	2035	w		
 R	2037	lemdagor	inside			A Mysterious End of a Narrow Tunnel
 X	2037	2035	d		
 X	2037	2035	e		
@@ -11716,7 +11724,7 @@ R	3992	anthrox	city			Inside Anthrox
 X	3992	4004	e		
 X	3992	4009	n		
 X	3992	3995	s		
-R	3993	anthrox	forest			The end of the path
+R	3993	anthrox	forest			The End of the Path
 X	3993	3994	n		open n;north
 X	3993	13650	s		
 R	3994	anthrox	forest			Behind the bushes
@@ -47856,7 +47864,9 @@ X	14135	14165	s
 X	14135	14145	u		
 X	14135	14142	w		
 R	14136					
-R	14137					
+R	14137	seekers	city			Hallway of Champions
+X	14137	14146	e		
+X	14137	14147	s		
 R	14138	seekers	inside			The Grand Hall
 X	14138	14139	e		
 X	14138	14143	n		
@@ -47872,7 +47882,7 @@ X	14140	1767	n
 X	14140	34036	s		
 X	14140	14142	u		
 X	14140	30981	w		
-R	14141	seekers	city			Enlightenment Shop
+R	14141	seekers	city			The Seekers' Apothecary
 X	14141	14165	w		
 R	14142	seekers	city			An Inn
 X	14142	14140	d		
@@ -47883,18 +47893,29 @@ R	14143	seekers	city			The Garden
 X	14143	14138	s		
 R	14145	seekers	inside			Archives
 X	14145	14135	d		
-R	14146					
-R	14152	seekers	inside			Hall of Shared Knowledge
+R	14146	seekers	city			Hallway of Champions
+X	14146	14162	e		
+X	14146	14148	s		
+X	14146	14137	w		
+R	14147	seekers	city			Secrets of the Sages
+X	14147	14137	n		
+R	14148	seekers	city			Sanctuary of the Scholars
+X	14148	14146	n		
+R	14152	seekers	inside			The Study
 X	14152	14142	n		
-R	14162	seekers	city			Milo's Research Laboratory
+R	14153	seekers	city			Emporium of the Explorers
+X	14153	14162	n		
+R	14162	seekers	city			Hallway of Champions
 X	14162	14165	e		
+X	14162	14153	s		
+X	14162	14146	w		
 R	14165	seekers	inside			Hallway of Champions
 X	14165	32458	d		
 X	14165	14141	e		
 X	14165	14135	n		
 X	14165	14168	s		
 X	14165	14162	w		
-R	14168	seekers	city			Seekers Public Library
+R	14168	seekers	city			Artifacts of the Adventurers
 X	14168	14165	n		
 R	14170	melody	inside			The Esplanade
 X	14170	14171	n		
@@ -49703,7 +49724,11 @@ X	15379	15376	e
 X	15379	15378	n		
 X	15379	15380	s		
 X	15379	15375	w		
-R	15380					
+R	15380	sanctum	ruins			Back of the Vortex
+X	15380	15376	e		
+X	15380	15379	n		
+X	15380	15377	s		
+X	15380	15378	w		
 R	15381	nursing	office			The Laundry Room
 X	15381	669	n		
 R	15382	uprising	cave			A Widening Cavern
@@ -49739,7 +49764,7 @@ X	15390	15386	e
 R	15391	tombs	dungeon	1		Venturing further into the crypts
 X	15391	15395	d		
 X	15391	15388	e		
-R	15392	tombs	dungeon	1		Hallway before the tombs
+R	15392	tombs	dungeon	3		Hallway before the tombs
 X	15392	15396	e		
 X	15392	15388	w		
 R	15393	tombs	dungeon	3		A dark corner
@@ -49751,7 +49776,7 @@ X	15394	15406	s
 R	15395	tombs	dungeon	3		The foot of the ladder
 X	15395	15397	s		
 X	15395	15391	u		
-R	15396	tombs	dungeon			Inside the tombs
+R	15396	tombs	dungeon	2		Inside the tombs
 X	15396	15398	e		
 X	15396	15399	n		
 X	15396	15400	s		
@@ -49765,8 +49790,10 @@ X	15398	15403	e
 X	15398	15402	n		
 X	15398	15401	s		
 X	15398	15396	w		
-R	15399					
-R	15400					
+R	15399	tombs	crypt	2		A cramped tomb
+X	15399	15396	s		
+R	15400	tombs	crypt	2		A dark tomb
+X	15400	15396	n		
 R	15401	tombs	crypt			A flooded tomb
 X	15401	15398	n		
 R	15402	tombs	crypt			A smelly tomb
@@ -49819,17 +49846,18 @@ X	15418	15417	n
 X	15418	15419	s		
 X	15418	15423	u		
 X	15418	15421	w		
-R	15419	tombs	mist			Lost in the thick fog
+R	15419	tombs	mist	2		Lost in the thick fog
 X	15419	15418	n		
 X	15419	15421	s		
-R	15420	tombs	mist			Lost in the thick fog
+R	15420	tombs	mist	2		Lost in the thick fog
 X	15420	15421	e		
 X	15420	15418	w		
-R	15421	tombs	mist			Lost in the thick fog
+R	15421	tombs	mist	2		Lost in the thick fog
 X	15421	15418	e		
 X	15421	15419	n		
 X	15421	15420	w		
-R	15422					
+R	15422	tombs	mist	2		Lost in the thick fog
+X	15422	15418	u		
 R	15423	tombs	air	2		Floating in the mist
 X	15423	15418	d		
 R	15424	tombs	mist	2		Before the Hall of the Damned
@@ -52103,7 +52131,7 @@ X	16276	16273	n
 R	16277	sirens	inside			Messy Backstage
 X	16277	16278	e		
 X	16277	16275	s		
-R	16278	sirens	inside	1		Messy Backstage
+R	16278	sirens	inside	3		Messy Backstage
 X	16278	16279	e		
 X	16278	16293	n		
 X	16278	16277	w		
@@ -52222,7 +52250,8 @@ X	16314	16298	e
 X	16314	16300	w		
 R	16315	sirens	inside	1		West Edge of Stage
 X	16315	16275	e		
-R	16316					
+R	16316	sirens	inside			East Edge of Stage
+X	16316	16274	w		
 R	16317	sirens	inside			Third Story Seats
 X	16317	16310	d		
 X	16317	16318	u		open u;up
@@ -68224,16 +68253,16 @@ X	23581	23580	w
 R	23582	nynewoods	inside			Standing at the Bar
 X	23582	23580	n		
 X	23582	23578	w		
-R	23583	nynewoods	dead_field			Entering the Festival of Mayhem
+R	23583	nynewoods	dead_field	2		Entering the Festival of Mayhem
 X	23583	23584	e		
 X	23583	23576	museum		shake head
 X	23583	23586	n		
 X	23583	23585	w		
-R	23584	nynewoods	dead_field			Now Boarding: The Mur-erry Go Round
+R	23584	nynewoods	dead_field	2		Now Boarding: The Mur-erry Go Round
 X	23584	23583	w		
-R	23585	nynewoods	dead_field			Forced Onto the Funnel of Fright
+R	23585	nynewoods	dead_field	2		Forced Onto the Funnel of Fright
 X	23585	23583	e		
-R	23586	nynewoods	dead_field			A Strangely Twisted Festival
+R	23586	nynewoods	dead_field	2		A Strangely Twisted Festival
 X	23586	23587	n		
 X	23586	23583	s		
 R	23587	nynewoods	dead_field			Tempting Treats
@@ -68284,7 +68313,7 @@ X	23599	23592	w
 R	23600	nynewoods	chessblack			Beware of Stampeding Pachyderms!
 X	23600	23599	n		
 X	23600	23593	w		
-R	23601	nynewoods	inside			The Haunted Ticket Booth
+R	23601	nynewoods	inside	2		The Haunted Ticket Booth
 X	23601	23602	e		
 X	23601	23606	n		
 X	23601	23576	run scared		
@@ -68301,7 +68330,7 @@ R	23605	nynewoods	inside			Really Big or Really Small
 X	23605	23608	n		
 X	23605	23602	s		
 X	23605	23606	w		
-R	23606	nynewoods	inside			The Snake Charmers
+R	23606	nynewoods	inside	2		The Snake Charmers
 X	23606	23605	e		
 X	23606	23601	s		
 R	23607	nynewoods	inside			An Out of the Way Spot
@@ -75425,7 +75454,7 @@ X	25456	25457	n
 X	25456	25458	s		
 R	25457					
 R	25458					
-R	25459	oradrin	underwater	1		Entering the Deep
+R	25459	oradrin	underwater	3		Entering the Deep
 X	25459	25460	d		
 R	25460					
 R	25474	oradrin	underwater			Pillar of Courage
@@ -78440,17 +78469,22 @@ R	26653	infamy	inside			Hidden Lair
 R	26654	infamy	mist			Realm of Infamy
 R	26655	infamy	mist			Shadowy Lair of Morpheus
 R	26656	infamy	alley			Gates of Hades
+R	26657	infamy	mist			Realm of Infamy
 R	26658	infamy	inside	1		Mirrored Room
 R	26659	infamy	mist			Meeting Place of Infamy
 R	26660	infamy	hellinside			Room of Fire
 R	26661	infamy	mist			Realm of Infamy
 R	26662	infamy	inside			Grendel's Mere
-R	26664					
+R	26663	infamy	mist			Realm of Infamy
+R	26664	infamy	mist			Almost There
+R	26665	infamy	mist			Realm of Infamy
 R	26666	infamy	mist			Realm of Infamy
+R	26667	infamy	mist			Realm of Infamy
 R	26668	infamy	mist			Realm of Infamy
 R	26669	infamy	mist	1		Realm of Infamy
 X	26669	26664	d		
 X	26669	26645	u		
+R	26670	infamy	mist			Realm of Infamy
 R	26671	infamy	insideice			White Halls of Meditation
 R	26672	ftii	mist			A Misty Path
 X	26672	26673	e		
@@ -80840,7 +80874,17 @@ X	27484	27494	e
 X	27484	27481	n		
 X	27484	27490	s		
 X	27484	27485	w		
-R	27485					
+R	27485	underdark	city			Hallway in the Thieves' Guild
+X	27485	27484	e		
+X	27485	27486	w		
+R	27486	underdark	city			Hallway in the Thieves' Guild
+X	27486	27485	e		
+X	27486	27487	n		
+X	27486	27488	s		
+R	27487	underdark	city			Thieves' Guard Room
+X	27487	27486	s		
+R	27488	underdark	city			Thieves' Guard Room
+X	27488	27486	n		
 R	27490					
 R	27494	underdark	city	2		Hallway in the Thieves' Guild 
 X	27494	27010	e		
@@ -81710,7 +81754,9 @@ R	27788	conflict	bloodyroom			Northern collection cells
 X	27788	27789	n		
 X	27788	49664	s		
 X	27788	27786	w		
-R	27789					
+R	27789	conflict	bloodyroom			Northern collection cells
+X	27789	27788	s		
+X	27789	27787	w		
 R	27790	conflict	bloodyroom	1		Western collection hallway
 X	27790	27784	e		
 X	27790	49665	s		
@@ -81757,7 +81803,9 @@ X	27801	27800	w
 R	27802	conflict	bloodyroom			Eastern collection cells
 X	27802	27804	s		
 X	27802	27801	w		
-R	27803					
+R	27803	conflict	bloodyroom			Eastern collection cells
+X	27803	27804	e		
+X	27803	27801	n		
 R	27804	conflict	bloodyroom			Eastern collection cells
 X	27804	27802	n		
 X	27804	27803	w		
@@ -84420,7 +84468,9 @@ X	28837	28836	e
 X	28837	28838	n		
 R	28838	wyrm	underground			Pillar of Unholy Power
 X	28838	28837	s		
-R	28839					
+R	28839	wyrm	underground			Swirl of Chaos and Darkness
+X	28839	28843	n		
+X	28839	28804	w		
 R	28840	wyrm	underground			Swirl of Chaos and Darkness
 X	28840	28843	e		
 X	28840	28804	s		
@@ -84429,7 +84479,7 @@ R	28841	wyrm	underground			Swirl of Chaos and Darkness
 X	28841	28804	e		
 X	28841	28844	n		
 X	28841	28845	s		
-R	28842	wyrm	underground			Swirl of Chaos and Darkness
+R	28842	wyrm	underground	2		Swirl of Chaos and Darkness
 X	28842	28804	n		
 X	28842	28845	w		
 R	28843	wyrm	underground			Swirl of Chaos and Darkness
@@ -92326,7 +92376,7 @@ X	31848	31837	s
 R	31849	fortress	inside			Hallway in the fortress
 X	31849	31850	n		
 X	31849	31848	s		
-R	31850	fortress	inside			Fortress intersection
+R	31850	fortress	inside	2		Fortress intersection
 R	31851	fortress	inside			Hallway in the fortress
 X	31851	31852	n		
 X	31851	31850	s		
@@ -92359,6 +92409,7 @@ X	31859	31858	s
 R	31860	fortress	inside			Visitors' Room
 X	31860	31858	n		
 R	31861	fortress	inside			Advisor's Bedroom
+X	31861	31879	'krelagash		
 X	31861	31853	n		
 R	31862	fortress	inside			Porphor's Room
 X	31862	31853	s		
@@ -92425,7 +92476,8 @@ X	31881	31882	e
 X	31881	31879	n		
 X	31881	31883	s		
 X	31881	31880	w		
-R	31882					
+R	31882	fortress	inside			The King's Private Chambers
+X	31882	31881	w		
 R	31883	fortress	inside			The King's Private Chambers
 X	31883	31881	n		
 R	31884	horizon	rocks			Brushed Aside
@@ -94777,13 +94829,47 @@ X	32860	32859	e
 X	32860	32871	n		
 X	32860	32872	s		
 X	32860	32862	w		
-R	32861					
-R	32862					
+R	32861	badtrip	inside			The Chill Touch of Fate
+X	32861	32863	e		
+X	32861	32866	n		
+X	32861	32867	s		
+X	32861	32859	w		
+R	32862	badtrip	inside			Sayeth The Lord
+X	32862	32860	e		
+X	32862	32870	n		
+X	32862	32869	s		
+R	32863	badtrip	inside			The Wrath of the Fallen
+X	32863	32874	e		
+X	32863	32873	n		
+X	32863	32868	s		
+X	32863	32861	w		
 R	32864	badtrip	inside			A Duelling Circle
 X	32864	32859	s		
 R	32865					
-R	32871					
-R	32872					
+R	32866	badtrip	inside			Private duelling chamber
+X	32866	32861	s		
+R	32867	badtrip	inside			The Duelling Circle
+X	32867	32861	n		
+R	32868	badtrip	inside			Private Dueling Chamber
+X	32868	32863	n		
+R	32869	badtrip	inside			Holy Wrath!
+X	32869	32862	n		
+R	32870	badtrip	inside			The Duelling Circle
+X	32870	32862	s		
+R	32871	badtrip	inside			A Deep, Dark Pit
+X	32871	32860	s		
+R	32872	badtrip	inside			Holy Wrath!
+X	32872	32860	n		
+R	32873	badtrip	inside			Private Duelling Chamber
+X	32873	32863	s		
+R	32874	badtrip	inside			The Tears You Weep
+X	32874	32875	n		
+X	32874	32876	s		
+X	32874	32863	w		
+R	32875	badtrip	inside			A Deep, Dark Pit
+X	32875	32874	s		
+R	32876	badtrip	inside			A Private Chamber
+X	32876	32874	n		
 R	32877	badtrip	inside	1		Entrance to The Arena of Doom
 X	32877	32879	e		
 X	32877	32445	n		
@@ -100338,7 +100424,7 @@ X	34210	34212	w
 R	34211	amazonclan	inside			Memorial Grounds
 X	34211	34212	e		
 X	34211	55238	u		
-R	34212	amazonclan	inside			Beginning of a Jungle
+R	34212	amazonclan	inside			Approaching a Vast Complex of Ruins
 X	34212	55236	n		
 X	34212	32581	w		
 R	34247					
@@ -104659,7 +104745,7 @@ X	36603	36602	e
 X	36603	36604	w		
 R	36604	umari	pillar			The Castle Stables
 X	36604	36603	e		
-R	36605	umari	castle			The Southern Part of the Castle Courtyard 
+R	36605	umari	castle			The Southern Part of the Castle Courtyard
 X	36605	36606	e		
 X	36605	36602	n		
 X	36605	36610	s		open s;south
@@ -105303,6 +105389,7 @@ R	36807	imagi	inside			The master bedroom
 X	36807	36808	e		
 X	36807	36804	n		
 R	36808	imagi	inside			The master bedroom
+X	36808	36814	'ready		
 X	36808	36812	n		
 X	36808	36813	u		open u;up
 X	36808	36807	w		
@@ -105319,6 +105406,8 @@ X	36812	36808	s
 R	36813	imagi	inside			The attic
 X	36813	36808	d		
 R	36814	imagi	inside	3		The first stage of sleep
+X	36814	36814	leave dream		
+X	36814	36808	wake up		
 R	36815					
 R	36816	imagi	redcarpet	1		At the circus
 X	36816	36818	e		
@@ -107956,12 +108045,12 @@ X	38226	38224	n
 X	38226	38230	s		
 R	38227	afterglow	inside			The Surge
 X	38227	38228	e		
-R	38228	afterglow	inside			Tooth and Nail
+R	38228	afterglow	inside	2		Tooth and Nail
 X	38228	38229	e		op e;e
 X	38228	38225	n		
 X	38228	38232	s		
 X	38228	38227	w		
-R	38229	afterglow	inside	1		The Deadman
+R	38229	afterglow	inside	3		The Deadman
 X	38229	38230	e		
 X	38229	38228	w		
 R	38230	afterglow	inside			The Dome
@@ -113750,7 +113839,7 @@ X	40150	40164	n
 X	40150	40147	s		
 X	40150	40101	u		
 X	40150	40149	w		
-R	40151	shadowsend	dungeon			A Rocky Platform
+R	40151	shadowsend	dungeon	2		A Rocky Platform
 X	40151	40152	e		
 X	40151	40165	n		
 X	40151	40148	s		
@@ -114275,7 +114364,7 @@ X	40403	40402	n
 X	40403	40400	w		
 R	40404	stuff	inside			The Stone Vault
 X	40404	40402	s		
-R	40405	stuff	inside			A Room of Ritual
+R	40405	stuff	inside	2		A Room of Ritual
 X	40405	40438	e		
 X	40405	40437	n		
 X	40405	40445	s		
@@ -114305,19 +114394,20 @@ R	40413	stuff	inside			The School of Deathly Shadows
 X	40413	40412	s		
 R	40414	stuff	inside			The Sparring Chamber
 X	40414	40412	w		
-R	40415	stuff	inside			The Room at the Top of the Stairs
+R	40415	stuff	inside	2		The Room at the Top of the Stairs
 X	40415	40405	d		
 X	40415	40416	s		
-R	40416	stuff	inside			The Entrance to the Shadow Forge
+R	40416	stuff	inside	2		The Entrance to the Shadow Forge
 X	40416	40415	n		
 X	40416	40417	s		
-R	40417	stuff	inside			The Shadow Forge
+R	40417	stuff	inside	2		The Shadow Forge
 X	40417	40419	e		
 X	40417	40416	n		
 X	40417	40418	w		
 R	40418	stuff	inside			The Shadow Forge
 X	40418	40417	e		
-R	40419					
+R	40419	stuff	inside			The Shadow Forge
+X	40419	40417	w		
 R	40420	stuff	inside			The Vat of Shadows of Death
 X	40420	40418	n		
 R	40421	stuff	inside			The Upper Echelon
@@ -118071,7 +118161,7 @@ X	43797	43796	w
 R	43798	uprising	temple			A Hallway in the Temple
 X	43798	43795	n		
 X	43798	43797	w		
-R	43800	crynn	chessblack	1		Beyond Dark Curiosity
+R	43800	crynn	chessblack	3		Beyond Dark Curiosity
 X	43800	5634	n		
 X	43800	43801	s		
 R	43801	crynn	chessblack			Hall of Demons
@@ -124276,7 +124366,7 @@ X	49656	49657	n
 X	49656	44389	w		
 R	49657					
 R	49662					
-R	49664	conflict	bloodyroom	1		Northern collection hallway
+R	49664	conflict	bloodyroom	3		Northern collection hallway
 X	49664	27788	n		
 X	49664	27800	s		
 X	49664	27785	w		
@@ -124397,7 +124487,7 @@ X	49962	49961	s
 R	49963	cove	tunnel			The lip of a ravine
 X	49963	49964	follow him		
 X	49963	49962	s		
-R	49964	cove	bloodyroom	3		_\\|The Ravine of Bones|/_
+R	49964	cove	bloodyroom	3		_\|The Ravine of Bones|/_
 X	49964	49963	leave ravine		
 R	49965	cove	forest			To the berry patch
 X	49965	49966	e		
@@ -125334,7 +125424,7 @@ R	55368	manorville	inside			Pho's Porch
 X	55368	55369	n		
 X	55368	44391	w		
 R	55369					
-R	55370	manorville	inside			Deswrath's Porch
+R	55370	manorville	inside			In front of Deswrath's Manor
 X	55370	44391	e		
 X	55370	55371	n		
 R	55371					

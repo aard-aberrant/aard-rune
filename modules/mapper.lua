@@ -14,14 +14,15 @@
 -- Updated from GMCP room.info as you walk, with the tt++ automapper's rules
 -- (modules/gmcp.tin's ||gmcp_hook_room_info):
 --   - vnum -1 is skipped
---   - a room not on the map is added; its name, area and terrain are filled
---     in only while it is a placeholder (no name - an exit's unvisited end)
+--   - a room not on the map is added; its name, area and terrain are each
+--     filled in while empty (a placeholder - an exit's unvisited end - has
+--     none), never overwritten (a different name is logged: map renames)
 --   - only NEW exits are added, never changed; a destination not on the map
 --     becomes a placeholder
 --   - a maze room (details contain "maze") gets its name, area and terrain
 --     but no exits - GMCP lists every maze exit as -1
 -- Saved a minute after a change (checked every 60 s), before /reload, on
--- disconnect, and by "mapsave". Rooms by vnum and each room's exits by name,
+-- disconnect, and by "map save". Rooms by vnum and each room's exits by name,
 -- so an unchanged map saves byte for byte the same (a diff shows only what
 -- changed; before 2026-11-10 exits came out in pairs() order)
 -- Always on - tt++'s $mapping switch was never used by hand, so it's gone.
@@ -40,7 +41,7 @@ M.dirty = false
 -- Areas and labels (the user, 2026-11-11: the world's data lives here,
 -- modules/travel.lua moves through it). Both are plain tables in data/:
 --   M.areas    zone slug (a room's area) -> { name, kw, from, to, lock }
---   M.labels   label -> { vnum, ... }   (map label / unlabel / labels)
+--   M.labels   label -> { vnum, ... }   (map edit label / unlabel, map labels)
 local DATA = rune.config_dir .. "/data"
 M.areas = util.load_data(DATA .. "/areas.lua") or {}
 M.labels = util.load_data(DATA .. "/labels.lua") or {}
@@ -187,12 +188,14 @@ function M.room_info(d)
   if not v or v == -1 then return end
   M.here = v
   local r = M.rooms[v] or placeholder(v)
-  if r.name == "" then
-    r.name, r.area, r.terrain = title(d.name), clean(d.zone), clean(d.terrain)
-    M.dirty = true
-  else
-    check_name(v, r, d.name)
-  end
+  -- Each empty field filled on its own (a named room with no terrain or
+  -- area gets them - the user, 2026-11-30); a set one is never overwritten
+  local filled = false
+  if r.name == "" then r.name = title(d.name); filled = true
+  else check_name(v, r, d.name) end   -- a different name: logged for map renames
+  if r.area == "" then r.area = clean(d.zone); filled = true end
+  if r.terrain == "" then r.terrain = clean(d.terrain); filled = true end
+  if filled then M.dirty = true end
   if tostring(d.details or ""):find("maze", 1, true) then return end
   if type(d.exits) ~= "table" then return end
   for dir, dest in pairs(d.exits) do
@@ -231,13 +234,30 @@ rune.hooks.on("disconnected", function()
   if M.dirty then M.save() end
 end, { name = "aard_map_save_disconnect" })
 
--- Editing (modules/minimap.lua's map command: map unlink, map exit) ---------------
+-- Room flags (data): bits - 1 no portal, 2 no recall (home is a recall,
+-- its help says: "It works in the same manner as the recall ability")
+local FLAG = { noportal = 1, norecall = 2 }
+local FLAG_ORDER = { "norecall", "noportal" }
+local function flags_of(data) return tonumber(data ~= "" and data or "0") end
+local function has(n, bit) return math.floor(n / bit) % 2 == 1 end
+
+-- "norecall, noportal" for a room's data, "" for none, nil if it isn't
+-- the bits above
+function M.flag_names(data)
+  local n = flags_of(data or "")
+  if not n or n < 0 or n > 3 or n ~= math.floor(n) then return nil end
+  local out = {}
+  for _, f in ipairs(FLAG_ORDER) do if has(n, FLAG[f]) then out[#out + 1] = f end end
+  return table.concat(out, ", ")
+end
+
+-- Editing (modules/minimap.lua's map command: map exit, map edit) ---------------
 
 -- Remove exit `dir` from the room you're in. Returns a message, ok
 function M.unlink(dir)
   local r = M.here and M.rooms[M.here]
   if not r or dir == "" or not r.exits[dir] then
-    return "map unlink <exit>: no exit \"" .. dir .. "\" from this room on the map.", false
+    return "map exit unlink <exit>: no exit \"" .. dir .. "\" from this room on the map.", false
   end
   r.exits[dir] = nil
   M.dirty = true
@@ -250,7 +270,7 @@ end
 function M.avoid(dir, on)
   local r = M.here and M.rooms[M.here]
   local e = r and dir ~= "" and r.exits[dir]
-  local cmd = on and "map avoid" or "map unavoid"
+  local cmd = on and "map exit avoid" or "map exit unavoid"
   if not e then
     return cmd .. " <exit>: no exit \"" .. dir .. "\" from this room on the map.", false
   end
@@ -267,7 +287,7 @@ end
 -- (";"-joined; "" or the same as the name means just the name). Replaces
 -- an exit of the same name, keeping its flags (avoid) if it went to the
 -- same room. Both rooms must be on the map. Returns a message, ok.
--- Used by map exit (below) and map apply (modules/maprec.lua)
+-- Used by map exit (below), map edit's editor and map plan apply (modules/maprec.lua)
 function M.set_exit(from, name, to, cmds)
   local r = from and M.rooms[from]
   if not r then return "[map] room " .. tostring(from) .. " isn't on the map.", false end
@@ -287,21 +307,38 @@ function M.set_exit(from, name, to, cmds)
     old and "replaced" or "added"), true
 end
 
--- An exit from the room you're in that GMCP doesn't list - a custom exit
--- ("exits" shows them as Custom, with a Name), or one you only find by
--- trying. Taking it sends `cmd`. Replaces an exit of the same name
-function M.add_exit(v, cmd)
-  if not v or not M.here or not cmd or cmd == "" then
-    return "map exit <vnum> <command> - stand in the room the exit leaves from.", false
+-- map exit <dir|vnum> {cmds}: from the room you're in.
+--   <dir>: an exit the room has - it sends cmds now, to the same room
+--     (map exit n {open n;n})
+--   <vnum>: an exit to that room, named after cmds' last (a custom exit -
+--     "exits" shows them as Custom, with a Name - or one you only find by
+--     trying): map exit 23576 {shake head}. Replaces one of that name
+-- cmds: ";"-separated. A direction word as the last is its letter (north: n)
+local DIRS = { north = "n", south = "s", east = "e", west = "w", up = "u", down = "d" }
+local USAGE_EXIT = "map exit <dir|vnum> {cmds} | unlink|avoid|unavoid <dir>"
+function M.exit_cmds(target, cmds)
+  if not M.here or not M.rooms[M.here] then return "[map] where you are isn't on the map yet.", false end
+  local list = util.split(cmds or "")
+  if target == "" or #list == 0 then return USAGE_EXIT, false end
+  local v = target:match("^%d+$") and tonumber(target)
+  if v then
+    local last = util.trim(list[#list]):lower()
+    return M.set_exit(M.here, DIRS[last] or last, v, table.concat(list, ";"))
   end
-  return M.set_exit(M.here, cmd, v, "")
+  local name = DIRS[target:lower()] or target:lower()
+  local e = M.rooms[M.here].exits[name]
+  if not e then
+    return "[map] no exit \"" .. name .. "\" from this room - map exit <vnum> {cmds} adds one to a room.", false
+  end
+  return M.set_exit(M.here, name, e.to, table.concat(list, ";"))
 end
 
-rune.alias.exact("mapsave", function()
+-- map save
+function M.save_now()
   if M.save() then util.say("[map] saved, " .. M.count .. " rooms.") end
-end)
+end
 
--- Labels (modules/minimap.lua's map command: map label, unlabel, labels) ------
+-- Labels (modules/minimap.lua's map command: map edit label / unlabel, map labels)
 -- Rewritten whole at each change
 
 local function save_labels()
@@ -309,7 +346,7 @@ local function save_labels()
   for name in pairs(M.labels) do names[#names + 1] = name end
   table.sort(names)
   return util.write_file(DATA .. "/labels.lua", function(fh)
-    fh:write("-- Room labels for ga / find: label -> vnums. Rewritten by map label / map unlabel.\nreturn {\n")
+    fh:write("-- Room labels for g / ga: label -> vnums. Rewritten by map edit label / unlabel.\nreturn {\n")
     for _, name in ipairs(names) do
       local v = M.labels[name]
       table.sort(v)
@@ -328,11 +365,11 @@ local function here()
   return M.here
 end
 
--- Room notes (modules/minimap.lua's map command: map note, unnote) - the
+-- Room notes (modules/minimap.lua's map command: map edit note) - the
 -- room's rmsg, saved with the map and shown on the minimap from the next
 -- room update
---   map note <text>   set the note of the room you're in (replacing any)
---   map unnote        remove it ("" as text)
+--   map edit note <text>   set the note of the room you're in (replacing any)
+--   map edit note          remove it ("" as text)
 function M.note(text)
   local v = here()
   if not v then return end
@@ -344,10 +381,10 @@ function M.note(text)
     or ("[map] room " .. v .. "'s note: " .. text))
 end
 
---   map label <word>    label the room you're in
+--   map edit label <word>    label the room you're in
 function M.label(args)
   local name = util.trim(args):lower()
-  if name == "" or name:find("%s") then util.warn("[map] map label <one word>"); return end
+  if name == "" or name:find("%s") then util.warn("[map] map edit label <one word>"); return end
   local v = here()
   if not v then return end
   local list = M.labels[name] or {}
@@ -359,10 +396,10 @@ function M.label(args)
   if save_labels() then util.say("[map] room " .. v .. " labelled " .. name .. ".") end
 end
 
---   map unlabel <word>  remove a label from the room you're in
+--   map edit unlabel <word>  remove a label from the room you're in
 function M.unlabel(args)
   local name = util.trim(args):lower()
-  if name == "" then util.warn("[map] map unlabel <label>"); return end
+  if name == "" then util.warn("[map] map edit unlabel <label>"); return end
   local v = here()
   if not v then return end
   local list = M.labels[name] or {}
@@ -457,10 +494,27 @@ end
 
 -- map info (modules/minimap.lua's map command): where you are on the map, and
 -- the map's state
-function M.info()
-  local r = M.here and M.rooms[M.here]
+-- map info [vnum]: that room (default: the one you're in). Not visited
+-- (a placeholder): so said, with the known exits leading into it
+function M.info(v)
+  local here_room = not v
+  v = v or M.here
+  local r = v and M.rooms[v]
   if not r then
-    util.warn("[map] current room " .. tostring(M.here) .. " isn't on the map.")
+    util.warn("[map] " .. (here_room and "current room " or "room ") .. tostring(v) .. " isn't on the map.")
+  elseif r.name == "" then
+    util.say("[map] " .. v .. " (not visited)" .. (r.data ~= "" and (" data=" .. r.data .. (M.flag_names(r.data) and (" (" .. M.flag_names(r.data) .. ")") or "")) or ""))
+    local into = {}
+    for from, fr in pairs(M.rooms) do
+      for name, e in pairs(fr.exits) do
+        if e.to == v then
+          into[#into + 1] = from .. (fr.name ~= "" and (" " .. colors.strip(fr.name)) or "") .. " " .. name
+            .. (e.cmds ~= "" and (" [" .. e.cmds .. "]") or "")
+        end
+      end
+    end
+    table.sort(into)
+    rune.echo("      in from: " .. (into[1] and table.concat(into, "  ") or "no known exit"))
   else
     local ex = {}
     for name, e in pairs(r.exits) do
@@ -469,8 +523,8 @@ function M.info()
     end
     table.sort(ex)
     util.say(string.format("[map] %d %s (%s, %s)%s%s",
-      M.here, r.name, r.area, r.terrain,
-      r.data ~= "" and (" data=" .. r.data) or "",
+      v, r.name, r.area, r.terrain,
+      r.data ~= "" and (" data=" .. r.data .. (M.flag_names(r.data) and (" (" .. M.flag_names(r.data) .. ")") or "")) or "",
       r.note ~= "" and (" note: " .. r.note) or ""))
     rune.echo("      exits: " .. table.concat(ex, "  "))
   end
@@ -478,16 +532,194 @@ function M.info()
     M.dirty and "unsaved changes" or "saved"))
 end
 
+-- map edit norecall|noportal on|off: a flag of the room you're in
+function M.set_flag(name, on)
+  local v = here()
+  if not v then return end
+  local r = M.rooms[v]
+  if not r then util.warn("[map] room " .. v .. " isn't on the map."); return end
+  local n, bit = flags_of(r.data), FLAG[name]
+  if not n then util.warn("[map] room " .. v .. "'s data is \"" .. r.data .. "\" - not flags; map edit to fix it."); return end
+  if has(n, bit) == on then util.say("[map] room " .. v .. (on and " is " or " isn't ") .. name .. " already."); return end
+  n = on and n + bit or n - bit
+  r.data = n == 0 and "" or tostring(n)
+  M.dirty = true
+  local names = M.flag_names(r.data)
+  util.say("[map] room " .. v .. ": " .. (names ~= "" and names or "no flags") .. ".")
+end
+
+-- The labels a room has, sorted
+local function labels_of(v)
+  local out = {}
+  for name, list in pairs(M.labels) do
+    for _, x in ipairs(list) do if x == v then out[#out + 1] = name; break end end
+  end
+  table.sort(out)
+  return out
+end
+
+-- map edit: the room you're in as text in $EDITOR (Rune's open_editor);
+-- saved, every change is applied - or, if any line can't be read, none
+-- (each bad line said). Name, area and terrain come from GMCP and aren't
+-- editable. A GMCP exit taken out comes back at your next visit, as with
+-- map exit unlink. While the editor is open Rune waits on it.
+local EDIT_HEAD = {
+  "# map edit - save to apply, quit without saving to change nothing. # lines are ignored.",
+  "# norecall / noportal: yes or no. labels: words, space-separated.",
+  "# exits, one a line: <name> -> <vnum> [{cmds}] [avoid] - a line taken out removes that exit",
+}
+local function yes(b) return b and "yes" or "no" end
+
+function M.edit()
+  local v = here()
+  if not v then return end
+  local r = M.rooms[v]
+  if not r then util.warn("[map] room " .. v .. " isn't on the map."); return end
+  local n = flags_of(r.data)
+  if not n or not M.flag_names(r.data) then
+    util.warn("[map] room " .. v .. "'s data is \"" .. r.data .. "\" - not flags; the editor sets it from norecall / noportal.")
+    n = 0
+  end
+  local lines = { "# room " .. v .. " " .. colors.strip(r.name) .. " (" .. r.area .. ", " .. r.terrain .. ")" }
+  for _, l in ipairs(EDIT_HEAD) do lines[#lines + 1] = l end
+  lines[#lines + 1] = "norecall: " .. yes(has(n, FLAG.norecall))
+  lines[#lines + 1] = "noportal: " .. yes(has(n, FLAG.noportal))
+  lines[#lines + 1] = "note: " .. r.note
+  lines[#lines + 1] = "labels: " .. table.concat(labels_of(v), " ")
+  lines[#lines + 1] = "exits:"
+  local names = {}
+  for name in pairs(r.exits) do names[#names + 1] = name end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    local e = r.exits[name]
+    lines[#lines + 1] = "  " .. name .. " -> " .. e.to .. (e.cmds ~= "" and (" {" .. e.cmds .. "}") or "")
+      .. (e.flags == "2" and " avoid" or "")
+  end
+  local before = table.concat(lines, "\n") .. "\n"
+  local text, ok = rune.input.open_editor(before)
+  if not ok then util.warn("[map] editor closed without saving - room " .. v .. " unchanged."); return end
+  if text == before then util.say("[map] no change."); return end
+
+  -- Read it all first
+  local bad, got, exits, in_exits = {}, {}, {}, false
+  for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
+    local line = util.trim(raw)
+    if line == "" or line:sub(1, 1) == "#" then
+      -- nothing
+    elseif in_exits and (line:find("->", 1, true) or not line:match("^%a+:")) then
+      local name, to, tail = line:match("^(.-)%s*%->%s*(%d+)%s*(.-)$")
+      local cmds = tail and tail:match("{(.-)}") or nil
+      local rest = tail and util.trim((tail:gsub("{.-}", ""))) or ""
+      name = name and util.trim(name):lower()
+      if not name or name == "" then bad[#bad + 1] = line .. "  (an exit: <name> -> <vnum> [{cmds}] [avoid])"
+      elseif rest ~= "" and rest ~= "avoid" then bad[#bad + 1] = line .. "  (after the vnum: {cmds} and/or avoid)"
+      elseif not M.rooms[tonumber(to)] then bad[#bad + 1] = line .. "  (room " .. to .. " isn't on the map)"
+      elseif exits[name] then bad[#bad + 1] = line .. "  (a second exit named " .. name .. ")"
+      else
+        cmds = table.concat(util.split(cmds or ""), ";")
+        if cmds:lower() == name then cmds = "" end
+        exits[name] = { to = tonumber(to), flags = rest == "avoid" and "2" or "", cmds = cmds }
+      end
+    else
+      local key, val = line:match("^(%a+):%s*(.-)$")
+      key = key and key:lower()
+      if key == "exits" then in_exits = true
+      elseif key == "norecall" or key == "noportal" then
+        local b = val:lower()
+        if b == "yes" or b == "no" then got[key] = b == "yes" else bad[#bad + 1] = line .. "  (yes or no)" end
+      elseif key == "note" then got.note = val
+      elseif key == "labels" then
+        got.labels = {}
+        for w in val:lower():gmatch("%S+") do got.labels[#got.labels + 1] = w end
+      else bad[#bad + 1] = line .. "  (not a field)" end
+    end
+  end
+  if bad[1] then
+    util.warn("[map] map edit: nothing changed - " .. #bad .. " line" .. (#bad == 1 and "" or "s") .. " not understood:")
+    for _, l in ipairs(bad) do rune.echo("  " .. l) end
+    return
+  end
+  if not (got.norecall ~= nil and got.noportal ~= nil and got.note and got.labels and in_exits) then
+    util.warn("[map] map edit: nothing changed - norecall, noportal, note, labels and exits: must all be there.")
+    return
+  end
+
+  -- Apply what changed
+  local said = {}
+  local nn = (got.norecall and FLAG.norecall or 0) + (got.noportal and FLAG.noportal or 0)
+  local data = nn == 0 and "" or tostring(nn)
+  if data ~= r.data then
+    r.data = data
+    said[#said + 1] = "flags " .. (M.flag_names(data) ~= "" and M.flag_names(data) or "none")
+  end
+  if got.note ~= r.note then
+    r.note = got.note
+    said[#said + 1] = got.note == "" and "note removed" or ("note: " .. got.note)
+  end
+  local old, new = {}, {}
+  for _, l in ipairs(labels_of(v)) do old[l] = true end
+  for _, l in ipairs(got.labels) do new[l] = true end
+  local labels_changed = false
+  for l in pairs(new) do
+    if not old[l] then
+      M.labels[l] = M.labels[l] or {}
+      table.insert(M.labels[l], v)
+      labels_changed = true
+      said[#said + 1] = "label " .. l .. " added"
+    end
+  end
+  for l in pairs(old) do
+    if not new[l] then
+      local list = M.labels[l]
+      for i, x in ipairs(list) do if x == v then table.remove(list, i); break end end
+      if #list == 0 then M.labels[l] = nil end
+      labels_changed = true
+      said[#said + 1] = "label " .. l .. " removed"
+    end
+  end
+  if labels_changed then save_labels() end
+  local all = {}
+  for name in pairs(r.exits) do all[name] = true end
+  for name in pairs(exits) do all[name] = true end
+  local enames = {}
+  for name in pairs(all) do enames[#enames + 1] = name end
+  table.sort(enames)
+  for _, name in ipairs(enames) do
+    local a, b = r.exits[name], exits[name]
+    if not b then said[#said + 1] = "exit " .. name .. " removed"
+    elseif not a then said[#said + 1] = "exit " .. name .. " added"
+    elseif a.to ~= b.to or a.cmds ~= b.cmds or a.flags ~= b.flags then said[#said + 1] = "exit " .. name .. " changed" end
+  end
+  r.exits = exits
+  if not said[1] then util.say("[map] no change."); return end
+  M.dirty = true
+  util.say("[map] room " .. v .. ": " .. table.concat(said, "; ") .. ".")
+end
+
+-- map edit <field> <value>: one change; bare: the editor
+local USAGE_EDIT = "map edit [norecall|noportal on|off | note [text] | label|unlabel <word>]"
+function M.edit_cmd(args)
+  args = util.trim(args)
+  if args == "" then M.edit(); return end
+  local field, val = args:match("^(%S+)%s*(.-)$")
+  field = field:lower()
+  if field == "norecall" or field == "noportal" then
+    local b = val:lower()
+    if b ~= "on" and b ~= "off" then util.warn("[map] " .. USAGE_EDIT); return end
+    M.set_flag(field, b == "on")
+  elseif field == "note" then M.note(val)
+  elseif field == "label" then M.label(val)
+  elseif field == "unlabel" then M.unlabel(val)
+  else util.warn("[map] " .. USAGE_EDIT) end
+end
+
 M.load()
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("map info", "map info", "where you are on the map: room, area, exits, and the map's state")
-help.add("map label", "map label <word>", "label this room, for find and ga")
-help.add("map unlabel", "map unlabel <word>", "remove a label from this room")
+help.add("map info", "map info [vnum]", "a room on the map (default: where you are): room, area, flags (data=3 (norecall, noportal)), exits, and the map's state")
+help.add("map edit", "map edit [norecall|noportal on|off | note [text] | label|unlabel <word>]", "change this room: a flag, its note (no text: removed), a label; bare: the room in the editor (flags, note, labels, exits), applied on save")
 help.add("map labels", "map labels", "every room label")
-help.add("map note", "map note <text>", "set this room's note (shown on the minimap), replacing any")
-help.add("map unnote", "map unnote", "remove this room's note")
-help.add("mapsave", "mapsave", "save the map now (it saves itself every 60 s and on disconnect)")
+help.add("map save", "map save", "save the map now (it saves itself every 60 s and on disconnect)")
 
 return M

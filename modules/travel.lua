@@ -2,14 +2,16 @@
 --   g            the home routine
 --   g <area>     an area (picker if several; runto if the map has no route).
 --                From inside it: home, then back to its entrance. No area
---                matches: a labelled room (label starting with it) - the
---                one in this area, else the one anywhere; several: a picker
+--                matches: a labelled room (label starting with it) - in
+--                this area as ga (nearest, walked), else the one anywhere;
+--                several elsewhere: a picker. A number: that vnum. Else a
+--                room name containing it (picker if several)
 --   ga <text>    this area: a label starting with it, else a room name. Nearest,
 --                walked - never home or a portal
---   find [text]  anywhere: labels, areas, room names, a vnum. One match goes
---                there; several open a picker. No text: labels and areas.
---   mf [text]    as find, but shows the route instead of walking it, and
---                copies it to the clipboard as one line
+--   map route <text>  (modules/minimap.lua's map command: T.route) the
+--                route to a label, area, room name or vnum - shown, not
+--                walked, and copied to the clipboard as one line; several
+--                matches: a picker
 --   gnom         the gnome airship (not on the map)
 --   13s, 3e2n ...              speedwalk (sent as one game "run 3e2n")
 -- A walk's plain moves go as the game's run ("run 2n3e"): the game shows
@@ -308,7 +310,7 @@ local function walk_from_home(zone, what)
   send_walk(chain, rooms, what .. " (" .. found .. ")")
 end
 
--- mf: the route to `to`, printed - not walked. Each step with the room it
+-- map route: the route to `to`, printed - not walked. Each step with the room it
 -- reaches, then the commands as one line (to type or paste)
 -- A route as one line, plain moves run together ("3n2e;open north;north")
 local function speedwalk(chain)
@@ -329,13 +331,13 @@ local function speedwalk(chain)
   return table.concat(out, ";")
 end
 
--- mf: the route, step by step, and copied to the clipboard as one line
+-- map route: the route, step by step, and copied to the clipboard as one line
 -- (rune.clipboard.set, as inst does - the user, 2026-11-08)
 local function show(prev, how, to, what)
   local chain, rooms = T.path(prev, how, to)
   local n = #chain
-  if n == 0 then say("[travel] mf: already at " .. what .. "."); return end
-  say(string.format("[travel] mf %s: %d step%s%s", what, n, n == 1 and "" or "s", describe(chain)))
+  if n == 0 then say("[travel] route: already at " .. what .. "."); return end
+  say(string.format("[travel] route %s: %d step%s%s", what, n, n == 1 and "" or "s", describe(chain)))
   local all = {}
   for k, step in ipairs(chain) do
     all[k] = step_text(step)
@@ -505,13 +507,13 @@ rune.gmcp.on("room.wrongdir", function(d)
     -- the rest of a run goes on from there, so you're seldom still in it
     -- (seen live 2026-11-09: a test exit, and the run's 3s took you away)
     if r and r.exits[dir] then
-      warn(string.format("[travel] the map has a %s exit from room %d (%s) that the game refused - if it's wrong, stand there and: map unlink %s",
+      warn(string.format("[travel] the map has a %s exit from room %d (%s) that the game refused - if it's wrong, stand there and: map exit unlink %s",
         dir, M.here, colors.strip(r.name), dir))
     end
     return
   end
   if r and r.exits[dir] then
-    warn(string.format("[travel] the map has a %s exit from room %d (%s) that the game doesn't. Remove it with: map unlink %s",
+    warn(string.format("[travel] the map has a %s exit from room %d (%s) that the game doesn't. Remove it with: map exit unlink %s",
       dir, M.here, r.name, dir))
   else
     warn(string.format("[travel] the walk went off course: an earlier step didn't happen, so %s was tried from room %s. The map is fine - clear the way and go again.",
@@ -541,7 +543,7 @@ rune.trigger.exact("Too many run errors. Aborting speedwalk.", function()
   local r = M.here and M.rooms[M.here]
   local dir = step and step_dir(step)
   if was_alas and r and dir and r.exits[dir] then
-    warn(string.format("[travel] the game says there's no %s exit here - if so, remove the map's: map unlink %s", dir, dir))
+    warn(string.format("[travel] the game says there's no %s exit here - if so, remove the map's: map exit unlink %s", dir, dir))
   end
 end, { name = "travel_run_abort" })
 
@@ -667,7 +669,7 @@ end
 -- with one search from here that stops once every choice is reached (the
 -- whole map only when one can't be); unreachable ones are dropped. One
 -- goes straight there; several open the picker, nearest first.
--- `act` is walk (the default) or show (mf)
+-- `act` is walk (the default) or show (map route)
 local NONE = {}
 local function choose(title, choices, on_none, act)
   act = act or walk
@@ -780,13 +782,14 @@ rune.alias.exact("ga", function(args)
     for v in pairs(vs) do set[v] = true end
   end
   if next(set) == nil then
-    warn("[travel] ga: no label or room here matches \"" .. text .. "\" - find " .. text .. " searches everywhere.")
+    warn("[travel] ga: no label or room here matches \"" .. text .. "\" - g " .. text .. " searches everywhere.")
     return
   end
   T.go_nearest(set, "\"" .. text .. "\"", "only")
 end)
 
--- find [text] walks there; mf [text] shows the route (tt++ mf)
+-- map route <text>: the route there, shown (tt++'s mf). (find, its walking
+-- twin, went 2026-11-30: g does it)
 local function find(args, title, act)
   local text = trim(args):lower()
   local v = tonumber(text)
@@ -818,8 +821,10 @@ local function find(args, title, act)
   choose(title, choices, nil, act)
 end
 
-rune.alias.exact("find", function(args) find(args, "find", walk) end)
-rune.alias.exact("mf", function(args) find(args, "mf", show) end)
+function T.route(args)
+  if trim(args) == "" then warn("[travel] map route <label|area|room|vnum>"); return end
+  find(args, "map route", show)
+end
 
 -- A limited-use portal (data/portals.lua: zone set, no vnum, so routes never
 -- spend it) is tried first by g <its area>, from outside that area: "get" it
@@ -998,10 +1003,11 @@ end
 -- of a name (a picker if several). An area the map can't route to (not
 -- mapped, or no mapped way in) falls back to the game's runto, from home.
 -- No area matches: the rooms with a label starting with it (the user,
--- 2026-11-22) - just one in this area: there (others elsewhere or not);
--- none here and just one elsewhere: there; else (several here, or none
--- here and several elsewhere): a picker of the rooms. Any route - home and
--- portals too, unlike ga
+-- 2026-11-22) - any in this area: exactly as ga, the nearest of them,
+-- walked (no home or portal; others elsewhere ignored); none here: just
+-- one elsewhere, there, several, a picker - any route, home and portals.
+-- A number: that vnum. Last of all (no area or label): rooms whose name
+-- contains it, anywhere - one: there; several: a picker
 rune.alias.exact("g", function(args)
   local text = trim(args):lower()
   -- (not "return rune.send_raw": an alias's return value is run as a command)
@@ -1009,11 +1015,26 @@ rune.alias.exact("g", function(args)
     home_routine()
     return
   end
+  -- A vnum on the map: there, any route
+  local v = text:match("^%d+$") and tonumber(text)
+  if v then
+    if not M.rooms[v] then warn("[travel] g: room " .. v .. " isn't on the map."); return end
+    T.go_vnum(v, "room " .. v)
+    return
+  end
   local zones = areas_matching(text)
   if zones[1] then go_zones(zones, text, "\"" .. text .. "\""); return end
   local labs, n = labels_matching(text)
   if n == 0 then
-    warn("[travel] g: no area or label matches \"" .. text .. "\" - find " .. text .. " searches room names too.")
+    -- Last: rooms whose name contains it, anywhere - one: there; several: a picker
+    local choices = {}
+    for key, set in pairs(rooms_matching(text)) do
+      local name, area = key:match("^(.*)\t(.*)$")
+      choices[#choices + 1] = { text = name, desc = "room, " .. area_label(area), set = set, what = name }
+    end
+    if #choices == 0 then warn("[travel] g: no area, label or room matches \"" .. text .. "\"."); return end
+    if #choices == 1 then T.go_nearest(choices[1].set, choices[1].what); return end
+    choose("g", choices)
     return
   end
   local hr = M.here and M.rooms[M.here]
@@ -1027,10 +1048,22 @@ rune.alias.exact("g", function(args)
       if zone and r and r.area == zone then here_c[#here_c + 1] = c else else_c[#else_c + 1] = c end
     end
   end
-  local one = #here_c == 1 and here_c[1] or (#here_c == 0 and #else_c == 1 and else_c[1])
-  if one then T.go_nearest(one.set, one.what); return end
-  for _, c in ipairs(else_c) do here_c[#here_c + 1] = c end
-  choose("g", here_c)
+  -- Any in this area: exactly as ga - the nearest, walked (no home or
+  -- portal: the map learns no-recall rooms one refusal at a time, and a
+  -- route home from an unmarked neighbor failed - nynewoods' festival,
+  -- 2026-11-30). None here: one elsewhere, any route; several, a picker
+  if #here_c > 0 then
+    local set, names, seen = {}, {}, {}
+    for _, c in ipairs(here_c) do
+      for v in pairs(c.set) do set[v] = true end
+      if not seen[c.text] then seen[c.text] = true; names[#names + 1] = c.text end
+    end
+    table.sort(names)
+    T.go_nearest(set, "label " .. table.concat(names, "/"), "only")
+    return
+  end
+  if #else_c == 1 then T.go_nearest(else_c[1].set, else_c[1].what); return end
+  choose("g", else_c)
 end)
 
 -- To an area by zone, as g <area> does (for qx, modules/quest.lua)
@@ -1209,10 +1242,8 @@ end
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("g", "g [area|label]", "bare: the home routine; with an area: go there (a picker if several match); no area matches: a labelled room - the one here, else the one anywhere; several: a picker")
+help.add("g", "g [area|label|vnum|room]", "universal go - bare: the home routine; with an area: go there (a picker if several match); no area matches: a labelled room - in this area as ga does (nearest, walked), else the one anywhere; several elsewhere: a picker; a number: that vnum; else rooms named with it")
 help.add("ga", "ga <text>", "this area: the nearest room labelled or named <text>, walked")
-help.add("find", "find [text]", "anywhere: labels, areas, room names, a vnum - one match goes there, several open a picker")
-help.add("mf", "mf [text]", "as find, but shows the route instead of walking it, and copies it to the clipboard (3n2e;open north;north)")
 help.add("gnom", "gnom", "the gnome airship (not on the map)")
 help.add("13s", "13s, 3e2n ...", "speedwalk: a count and a direction letter, run together")
 

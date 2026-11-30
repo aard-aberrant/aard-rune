@@ -39,7 +39,7 @@ local colors = require("ui.colors")
 local game = require("modules.game")       -- the room's zone and vnum
 local view = require("ui.view")       -- fighting and state changes (aard.char)
 local mapper = require("modules.mapper")   -- the room's note
-local maprec = require("modules.maprec")   -- map record / plan / edit / drop / apply
+local maprec = require("modules.maprec")   -- map plan ...
 local layout = require("data.layout.screen")   -- the most map rows kept
 
 local minimap = {}
@@ -234,53 +234,42 @@ rune.gmcp.on("room.info", function()
 end, { name = "minimap_room" })
 
 -- map: the game's map, shown in the main output too (the minimap takes
--- every map block, so a typed map showed nothing). Also the map editing
--- commands (modules/mapper.lua):
---   map info                   where you are on the map (modules/mapper.lua)
---   map unlink <exit>          remove a wrong exit from this room
---   map avoid <exit>           routes never take this exit (unavoid: they may again)
---   map renames [apply <vnum|all>]  rooms the game now names differently (modules/mapper.lua)
---   map label <word> / unlabel <word> / labels   room labels, for find and ga (modules/mapper.lua)
---   map note <text> / unnote   this room's note, on the minimap (modules/mapper.lua)
---   map exit <vnum> <command>  add an exit GMCP doesn't list (custom exits)
---   map record, plan, edit, drop, apply   record a way past a room (modules/maprec.lua)
+-- every map block, so a typed map showed nothing). Also the mapper's
+-- commands (the user, 2026-11-30):
+--   map info [vnum]                a room on the map, default this one (modules/mapper.lua)
+--   map edit [<field> <value>]     norecall|noportal on|off, note [text],
+--                                  label|unlabel <word>; bare: the editor
+--   map exit <dir|vnum> {cmds}     set an exit's commands, or add one to a room
+--   map exit unlink|avoid|unavoid <dir>
+--   map plan [record|show|edit|drop|apply ...]   record a way past a room (modules/maprec.lua)
+--   map route <text>               the route there, shown and copied (modules/travel.lua)
+--   map labels / renames [apply ...] / save
+-- Anything else goes to the game ("map 3").
+local EXIT_SUBS = { unlink = true, avoid = true, unavoid = true }
+local function result(msg, ok) (ok and util.say or util.warn)(msg) end
+
 rune.alias.exact("map", function(args)
   args = util.trim(args)
   local sub, rest = args:match("^(%S+)%s*(.-)$")
-  if sub == "info" and rest == "" then
-    mapper.info()
-    return
-  elseif sub == "unlink" then
-    local msg, ok = mapper.unlink(rest)
-    return (ok and util.say or util.warn)(msg)
-  elseif sub == "renames" then
-    mapper.renames(rest)
-    return
-  elseif sub == "avoid" or sub == "unavoid" then
-    local msg, ok = mapper.avoid(rest:lower(), sub == "avoid")
-    if ok then util.say(msg) else util.warn(msg) end
-    return
+  sub = sub and sub:lower()
+  if sub == "info" and (rest == "" or rest:match("^%d+$")) then mapper.info(tonumber(rest)); return
+  elseif sub == "edit" then mapper.edit_cmd(rest); return
+  elseif sub == "plan" then maprec.command(rest); return
+  elseif sub == "route" then require("modules.travel").route(rest); return
+  elseif sub == "labels" and rest == "" then mapper.list_labels(); return
+  elseif sub == "renames" then mapper.renames(rest); return
+  elseif sub == "save" and rest == "" then mapper.save_now(); return
   elseif sub == "exit" then
-    local v, cmd = rest:match("^(%d+)%s+(.+)$")
-    local msg, ok = mapper.add_exit(tonumber(v), cmd)
-    return (ok and util.say or util.warn)(msg)
-  elseif maprec.subs[sub] then
-    maprec.command(sub, rest)
-    return
-  elseif sub == "label" then
-    mapper.label(rest)
-    return
-  elseif sub == "unlabel" then
-    mapper.unlabel(rest)
-    return
-  elseif sub == "labels" then
-    mapper.list_labels()
-    return
-  elseif sub == "note" then
-    if rest == "" then util.warn("[map] map note <text> (map unnote removes it)") else mapper.note(rest) end
-    return
-  elseif sub == "unnote" and rest == "" then
-    mapper.note("")
+    local what, more = rest:match("^(%S*)%s*(.-)$")
+    local w = what:lower()
+    if EXIT_SUBS[w] then
+      local dir = more:lower()
+      if w == "unlink" then result(mapper.unlink(dir))
+      else result(mapper.avoid(dir, w == "avoid")) end
+      return
+    end
+    local cmds = more:match("^{(.*)}$") or more   -- {a;b}, or the rest as is
+    result(mapper.exit_cmds(what, cmds))
     return
   end
   show_next = true
@@ -333,11 +322,12 @@ end)
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("map", "map", "the game's map, in the main output too")
-help.add("map exit", "map exit <vnum> <command>", "add a custom exit from this room to <vnum>, taken by <command>")
-help.add("map unlink", "map unlink <exit>", "remove a wrong exit from this room")
-help.add("map avoid", "map avoid <exit>", "routes never take this exit from this room (avoid the exits into a room to keep routes out of it)")
-help.add("map unavoid", "map unavoid <exit>", "routes may take this exit from this room again")
+help.add("map", "map", "the game's map, in the main output too; map info / edit / exit / plan / route / labels / renames / save are the mapper's")
+help.add("map exit", "map exit <dir|vnum> {cmds}", "an exit of this room sends cmds (\";\"-separated) - <dir>: one it has, same room; <vnum>: a new one to that room, named after the last command")
+help.add("map exit unlink", "map exit unlink <exit>", "remove a wrong exit from this room")
+help.add("map exit avoid", "map exit avoid <exit>", "routes never take this exit from this room (avoid the exits into a room to keep routes out of it)")
+help.add("map exit unavoid", "map exit unavoid <exit>", "routes may take this exit from this room again")
+help.add("map route", "map route <text>", "the route to a label, area, room name or vnum - shown, not walked, and copied (3n2e;open north;north)")
 help.add("map renames", "map renames [apply <vnum|all>]", "rooms the game now names differently from the map (map/mapnames.log); apply takes the game's name")
 
 return minimap

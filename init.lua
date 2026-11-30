@@ -99,7 +99,7 @@ require("data.layout.affects")  -- the affects pane, saf, affectsreset
 require("modules.eq")           -- eqwear, eqsave, eqcheck, eqsets
 require("data.layout.minimap")  -- the minimap pane (modules/minimap.lua: the game's map tag)
 require("modules.mapper")       -- map/aard.map, kept current from GMCP room.info
-require("modules.maprec")       -- map record: custom exits from what you do
+require("modules.maprec")       -- map plan: custom exits from what you do
 require("modules.travel")       -- routes and g, ga, find, label
 require("modules.arrows")       -- arrows: walk mode, the arrow keys move (WLK); Tab toggles
 require("modules.repop")        -- the POP light, pop
