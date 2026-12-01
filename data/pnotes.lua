@@ -7,6 +7,9 @@ return {
   ["iliad"] = {
     { "2026-11-30 08:13", "robbo's mort" },
   },
+  ["nueve"] = {
+    { "2026-11-30 13:25", "ocho's mort" },
+  },
   ["rockwell"] = {
     { "2026-11-28 10:01", "Good friend, knows stats" },
     { "2026-11-28 10:22", "here's another test." },

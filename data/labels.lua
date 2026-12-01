@@ -1,4 +1,4 @@
--- Room labels for ga / find: label -> vnums. Rewritten by map label / map unlabel.
+-- Room labels for g / ga: label -> vnums. Rewritten by map edit label / unlabel.
 return {
   ["adaline"] = { 19828 },
   ["amethyst"] = { 42193 },
@@ -23,6 +23,7 @@ return {
   ["reeds"] = { 16540 },
   ["restock"] = { 52871 },
   ["rose"] = { 43860 },
+  ["rotunda"] = { 28526 },
   ["sand"] = { 27911 },
   ["sos"] = { 38285 },
   ["stamos"] = { 49251 },

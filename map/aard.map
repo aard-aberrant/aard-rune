@@ -35499,7 +35499,10 @@ X	11077	11078	n
 X	11077	3906	s		
 R	11078	nottingham	forest	1		Sherwood Forest
 R	11080	nottingham	forest			Sherwood Forest
+R	11081	nottingham	forest			Sherwood Forest
 R	11082	nottingham	forest	1		Sherwood Forest
+R	11084	nottingham	forest			Sherwood Forest
+R	11085	nottingham	forest			Sherwood Forest
 R	11086	nottingham	inside			Castle Dining Hall
 X	11086	11094	n		
 X	11086	11117	w		
@@ -83593,6 +83596,7 @@ X	28522	28515	e
 X	28522	28518	n		
 X	28522	28526	s		
 X	28522	28520	w		
+R	28523	times	city			In the Cindery Village
 R	28524	times	city	1		In the Cindery Village
 R	28525	times	city	1		In the Cindery Village
 R	28526	times	city	1		In the Cindery Village

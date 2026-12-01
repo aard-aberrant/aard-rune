@@ -246,7 +246,8 @@ end, { name = "minimap_room" })
 --   map info [vnum]                a room on the map, default this one (modules/mapper.lua)
 --   map edit [<field> <value>]     norecall|noportal on|off, note [text],
 --                                  label|unlabel <word>; bare: the editor
---   map exit <dir|vnum> {cmds}     set an exit's commands, or add one to a room
+--   map exit <dir|vnum> {a;;b}     set an exit's commands, or add one to a room
+--                                  (;; between them: a typed ; splits the line)
 --   map exit unlink|avoid|unavoid <dir>
 --   map plan [record|show|edit|drop|apply ...]   record a way past a room (modules/maprec.lua)
 --   map route <text>               the route there, shown and copied (modules/travel.lua)
@@ -275,8 +276,15 @@ rune.alias.exact("map", function(args)
       else result(mapper.avoid(dir, w == "avoid")) end
       return
     end
-    local cmds = more:match("^{(.*)}$") or more   -- {a;b}, or the rest as is
-    result(mapper.exit_cmds(what, cmds))
+    -- {a;;b}: Rune splits a typed line at each ";" before the alias sees
+    -- it (";;" is a literal ";"), so "{open u; u}" arrives as "{open u" -
+    -- a "{" with no "}" is refused, not saved (seen live 2026-11-30)
+    local cmds = more:match("^{(.*)}$")
+    if not cmds and (more:find("{", 1, true) or more:find("}", 1, true)) then
+      util.warn("[map] exit: no closing } - type ;; between commands: map exit " .. what .. " {open u;;u}")
+      return
+    end
+    result(mapper.exit_cmds(what, cmds or more))
     return
   end
   show_next = true
@@ -331,7 +339,7 @@ end)
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
 help.add("map", "map", "the game's map, in the main output too; map info / edit / exit / plan / route / labels / renames / save are the mapper's")
-help.add("map exit", "map exit <dir|vnum> {cmds}", "an exit of this room sends cmds (\";\"-separated) - <dir>: one it has, same room; <vnum>: a new one to that room, named after the last command")
+help.add("map exit", "map exit <dir|vnum> {cmds}", "an exit of this room sends cmds - type ;; between them (map exit u {open u;;u}: a single ; splits what you type) - <dir>: one it has, same room; <vnum>: a new one to that room, named after the last command")
 help.add("map exit unlink", "map exit unlink <exit>", "remove a wrong exit from this room")
 help.add("map exit avoid", "map exit avoid <exit>", "routes never take this exit from this room (avoid the exits into a room to keep routes out of it)")
 help.add("map exit unavoid", "map exit unavoid <exit>", "routes may take this exit from this room again")

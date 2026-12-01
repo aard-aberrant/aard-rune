@@ -313,9 +313,9 @@ end
 --   <vnum>: an exit to that room, named after cmds' last (a custom exit -
 --     "exits" shows them as Custom, with a Name - or one you only find by
 --     trying): map exit 23576 {shake head}. Replaces one of that name
--- cmds: ";"-separated. A direction word as the last is its letter (north: n)
+-- cmds: ";"-separated (typed as ";;": Rune splits a line at a single ";"). A direction word as the last is its letter (north: n)
 local DIRS = { north = "n", south = "s", east = "e", west = "w", up = "u", down = "d" }
-local USAGE_EXIT = "map exit <dir|vnum> {cmds} | unlink|avoid|unavoid <dir>"
+local USAGE_EXIT = "map exit <dir|vnum> {a;;b} | unlink|avoid|unavoid <dir>"
 function M.exit_cmds(target, cmds)
   if not M.here or not M.rooms[M.here] then return "[map] where you are isn't on the map yet.", false end
   local list = util.split(cmds or "")

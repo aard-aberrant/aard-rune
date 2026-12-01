@@ -5,7 +5,7 @@
 --   map plan record stop       stop, and show the plan
 --   map plan record cancel     stop, and throw the recording and plan away
 --   map plan [show]            show the plan: numbered changes to the map
---   map plan edit <n> <cmds>   change an entry's commands (";"-separated);
+--   map plan edit <n> <cmds>   change an entry's commands (;; between them - a typed ; splits the line);
 --                              the exit's name is the last one
 --   map plan drop <n|all>      take an entry (or all) out of the plan
 --   map plan apply             write the plan to the map. An
@@ -208,7 +208,7 @@ function cmd.show() show_plan() end
 function cmd.edit(rest)
   local n, cmds = rest:match("^(%d+)%s+(.+)$")
   local p = S.plan[tonumber(n or "")]
-  if not p then warn("[map] map plan edit <n> <cmds> - n from map plan, cmds \";\"-separated"); return end
+  if not p then warn("[map] map plan edit <n> <cmds> - n from map plan, type ;; between cmds (open n;;n)"); return end
   local list = util.split(cmds)
   if #list == 0 then warn("[map] map plan edit: no commands."); return end
   p.cmds, p.name = table.concat(list, ";"), exit_name(list[#list])
@@ -311,7 +311,7 @@ end
 local help = require("lib.help")
 help.add("map plan", "map plan [show]", "the exits map plan record would write")
 help.add("map plan record", "map plan record [stop|cancel]", "record what you do to get past rooms; stop shows the exits it would write")
-help.add("map plan edit", "map plan edit <n> <cmds>", "change a planned exit's commands (\";\"-separated, the last one names it)")
+help.add("map plan edit", "map plan edit <n> <cmds>", "change a planned exit's commands (;; between them - open n;;n - the last one names it)")
 help.add("map plan drop", "map plan drop <n|all>", "take an entry (or all) out of the plan")
 help.add("map plan apply", "map plan apply", "write the plan to the map")
 

@@ -28,7 +28,6 @@ local A = {
   sq     = "spellup;{get mana};{mana}",
   dd     = "c 'dispel magic' %0",
   hh     = "c 'party heal'",
-  cc     = "c 'cure blind' %0",
   cv     = "c 57;heighten",          -- night vision, psionic blast
   qa     = "{get heal};{heal}",
   qs     = "{get mana};{mana}",
