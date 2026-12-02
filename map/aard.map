@@ -417,6 +417,7 @@ R	159	seaking	field	3		On The Shore
 X	159	160	u		
 R	160	seaking	field	1		Under A Full Moon
 R	161	seaking	field	1		Washed Up On The Shore
+R	164	seaking	space3			Tidebringer's Dark Moon
 R	165	seaking	dungeon	1		Spectre's Dark Moon
 R	167	seaking	underwater	1		Sea Witch's Waning Moon
 R	173	seaking	cloud3	1		Shore's Full Moon
@@ -53974,6 +53975,7 @@ X	16935	16936	n		open n;north
 X	16935	16937	u		
 X	16935	16931	w		
 R	16936	deadlights	underground	3		A Secret Exit
+X	16936	32418	enter portal		
 X	16936	16935	s		
 R	16937	deadlights	underground	3		Above the Styx
 X	16937	16929	d		
@@ -68265,7 +68267,7 @@ R	23584	nynewoods	dead_field			Now Boarding: The Mur-erry Go Round
 X	23584	23583	w		
 R	23585	nynewoods	dead_field	2		Forced Onto the Funnel of Fright
 X	23585	23583	e		
-R	23586	nynewoods	dead_field			A Strangely Twisted Festival
+R	23586	nynewoods	dead_field	2		A Strangely Twisted Festival
 X	23586	23587	n		
 X	23586	23583	s		
 R	23587	nynewoods	dead_field	2		Tempting Treats
@@ -68333,10 +68335,11 @@ R	23605	nynewoods	inside	2		Really Big or Really Small
 X	23605	23608	n		
 X	23605	23602	s		
 X	23605	23606	w		
-R	23606	nynewoods	inside			The Snake Charmers
+R	23606	nynewoods	inside	2		The Snake Charmers
 X	23606	23605	e		
 X	23606	23601	s		
-R	23607	nynewoods	inside			An Out of the Way Spot
+X	23606	23607	u		open u;u
+R	23607	nynewoods	inside	2		An Out of the Way Spot
 X	23607	23606	d		
 R	23608	nynewoods	inside			A Creature Unlike Any Other
 X	23608	23609	e		
@@ -68358,7 +68361,7 @@ X	23613	23611	w
 R	23614	nynewoods	redcarpet	2		Exploring the Lamp
 X	23614	23617	u		
 X	23614	23610	w		
-R	23615	nynewoods	redcarpet			Venturing Farther
+R	23615	nynewoods	redcarpet	2		Venturing Farther
 X	23615	23613	d		
 X	23615	23610	e		
 R	23616	nynewoods	redcarpet	2		Frustration
@@ -83139,6 +83142,7 @@ R	28366	seaking	shore	3		Grey Hall of the Sea Witch
 R	28367	seaking	shore			Grey Hall of the Kraken
 R	28368	seaking	shore			Grey Hall of the Deep
 R	28369	seaking	shore			Grey Hall of the Spectre
+R	28371	seaking	shore			Grey Hall of the Spray
 R	28373	seaking	shore	3		Grey Hall of the Storm
 R	28375	seaking	shore	3		Grey Hall of the Serpent
 R	28378	seaking	shore			Grey Hall of the Drowned
@@ -109256,7 +109260,7 @@ R	38551	geniewish	inside			Lamp Guardian Room
 R	38552	geniewish	inside			Lamp Guardian Room
 R	38557	geniewish	inside			Lamp Guardian Room
 R	38559	geniewish	inside			Lamp Guardian Room
-R	38561	fortune	mountain			Innocence
+R	38561	fortune	mountain		reverse	Innocence
 X	38561	38661	d		
 X	38561	25385	e		
 X	38561	25354	n		
@@ -109618,7 +109622,7 @@ X	38658	38652	s
 X	38658	38659	w		
 R	38659	fortune	hell1			Unworldliness
 X	38659	38658	e		
-R	38660	fortune	volcano	3		Predestination
+R	38660	fortune	volcano	3	'return	Predestination
 R	38661	fortune	plain			Under the Dawn Sky
 X	38661	38662	d		
 X	38661	38561	u		
@@ -110078,7 +110082,7 @@ R	38816	icefall	icemount	1		Iced Fish Hatchery
 X	38816	38817	e		
 R	38817	icefall	icehills	1		Iced Fish Hatchery
 X	38817	38818	s		
-R	38818	icefall	icemount	1		Iced Fish Hatchery
+R	38818	icefall	icemount	3		Iced Fish Hatchery
 X	38818	38819	s		
 R	38819	icefall	ice			Iced Fish Hatchery
 X	38819	38820	w		
@@ -113811,7 +113815,7 @@ X	40139	40138	n
 X	40139	40302	s		
 R	40140	shadowsend	field			Under the Trees
 X	40140	40237	n		
-X	40140	40179	s		
+X	40140	40179	s		open s;s
 R	40141	shadowsend	hills			A Long Stone Pathway
 X	40141	40142	e		
 X	40141	40103	w		
@@ -119857,7 +119861,7 @@ R	45663	manorville	inside			Alastair's Porch
 X	45663	45664	n		
 X	45663	44278	u		
 R	45664					
-R	45668	fury	redgateway			Where in the World is This?!?!?
+R	45668	fury	redgateway		'spiral	Where in the World is This?!?!?
 X	45668	45669	n		
 X	45668	33927	s		
 R	45669	fury	crossroad_ews			Beyond the Gates

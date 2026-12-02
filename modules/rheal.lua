@@ -1,5 +1,5 @@
--- rh - rest and heal to above 95% HP (tt++ modules/rheal.tin), and the
--- regen ring around sleep.
+-- rh - rest and heal to above 95% HP (tt++ modules/rheal.tin), only in
+-- your manor (zone manorville), and the regen ring around sleep (anywhere).
 --   rh        put on the regen ring (from the eq bag), then each second:
 --             cast your heal spell (modules/combat.lua's heal: the class
 --             file's, default incomplete healing) while the tick (game.tick()) is
@@ -101,11 +101,16 @@ local function regen_off()
 end
 
 -- rh --------------------------------------------------------------------
+-- Only in your manor (the user, 2026-12-01: it has expedited healing) -
+-- started there; walking out doesn't stop it
+local MANOR = "manorville"
 
 local last_state             -- GMCP state at the last char.status
+local gmcp_remove            -- rh's GMCP handlers off (below)
 
 local function stop()
   state, pending = "idle", nil
+  gmcp_remove()
   if loop then loop:cancel(); loop = nil end
   wake.stop()
 end
@@ -167,17 +172,23 @@ local function second()
   if (not ticks or ticks >= 6) and now >= next_at then cast() end
 end
 
+-- These two exist only while rh runs (the user, 2026-12-01: no handlers
+-- running generally) - added at rh, removed by stop(); rheal_woke (below)
+-- stays on always: sleep and wake work anywhere
+local gmcp_on   -- their handles while rh runs
+local GMCP = {}
+
 -- A cast worked: HP went up. The spell lag comes after - 2 s more
-rune.gmcp.on("char.vitals", function()
+GMCP[#GMCP + 1] = { "char.vitals", "rheal_vitals", function()
   if pending and (game.hp or 0) > pending.hp then
     local spent = pending.mana - (game.mana or pending.mana)
     if spent > 0 then cost = spent end
     pending, next_at = nil, os.time() + 2
   end
-end, { name = "rheal_vitals" })
+end }
 
 -- Asleep at the tick: a second for its heal to count, then wake
-rune.gmcp.on("comm.tick", function()
+GMCP[#GMCP + 1] = { "comm.tick", "rheal_tick", function()
   if state ~= "sleep" then return end
   wake.start(1, function()
     if state ~= "sleep" then return end
@@ -186,7 +197,18 @@ rune.gmcp.on("comm.tick", function()
     if hp_pct() > 95 then finish(); return end
     state, next_at = "heal", os.time() + 1
   end)
-end, { name = "rheal_tick" })
+end }
+
+local function gmcp_add()
+  if gmcp_on then return end
+  gmcp_on = {}
+  for _, g in ipairs(GMCP) do gmcp_on[#gmcp_on + 1] = rune.gmcp.on(g[1], g[3], { name = g[2] }) end
+end
+function gmcp_remove()
+  if not gmcp_on then return end
+  for _, h in ipairs(gmcp_on) do h:remove() end
+  gmcp_on = nil
+end
 
 -- Woke up with the regen ring on, rh not running
 rune.gmcp.on("char.status", function()
@@ -209,7 +231,9 @@ rune.alias.exact("rh", function(args)
   end
   if state ~= "idle" then warn("[rh] already running - rh stop to end it."); return end
   if game.state == 8 then warn("[rh] you're fighting - not starting."); return end
+  if game.room.zone ~= MANOR then warn("[rh] only in your manor (expedited healing)."); return end
   state = "ring"
+  gmcp_add()
   regen_on(function(ok)
     if state ~= "ring" then return end   -- rh stop meanwhile
     if not ok then fail("couldn't put on the regen ring"); return end
@@ -226,5 +250,5 @@ end)
 
 -- Help (lib/help.lua): /help
 local help = require("lib.help")
-help.add("rh", "rh [stop]", "heal to above 95% HP: regen ring on, your heal spell between ticks, sleep through each tick; stop: now")
+help.add("rh", "rh [stop]", "in your manor: heal to above 95% HP: regen ring on, your heal spell between ticks, sleep through each tick; stop: now")
 help.add("sleep", "sleep", "the regen ring on, then sleep (it comes off when you wake, unless rh is running)")

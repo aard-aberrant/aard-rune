@@ -29,6 +29,8 @@
 -- game has run the spellups (no su set: straight on). Waking by hand doesn't go on
 -- either: batch resume. Lost concentration: the same spell again (10 in a
 -- row ends it). 12 s with no answer from the game: stalled, ended.
+-- Each brew/scribe command answered with the tick 8 s or less away (lag): asleep
+-- through the tick, awake at it, then on (the user, 2026-11-30; NAP_SECS below).
 -- Never in a fight: it won't start in one, and a fight ends the batch -
 -- nothing more is sent (the user: in a fight you're in an aggro area).
 -- Quiet: the game's lines for all this are hidden; you see a line per item
@@ -59,8 +61,8 @@
 -- GUESSES, only hidden (so a wrong one just shows): the sleep, wake
 -- and dual / wear replies - see HIDE below.
 -- Cost: one exact alias; the triggers exist always but are off (Rune skips
--- them) except during a batch; GMCP char.status / char.vitals: one test each
--- while no batch runs.
+-- them) except during a batch; the GMCP handlers (char.status, char.vitals,
+-- comm.tick) exist only during one.
 local util = require("lib.util")
 local colors = require("ui.colors")
 local game = require("modules.game")       -- state, mana
@@ -95,6 +97,22 @@ local OFFHAND = 25       -- invmon's slot for the off hand: dual, not wear (modu
 
 local run                -- the batch, or nil
 local watch = util.slot()
+local nap = util.slot()   -- the tick nap's fallback (then_, below)
+-- The GMCP handlers exist only while a batch runs (the user, 2026-12-01:
+-- nothing running generally): added at the start, removed at the end
+-- (Rune runs a message's handlers from a copy, so one can go mid-message)
+local GMCP = {}          -- { package, name, fn }, filled below
+local gmcp_on            -- their handles while added
+local function gmcp_add()
+  if gmcp_on then return end
+  gmcp_on = {}
+  for _, g in ipairs(GMCP) do gmcp_on[#gmcp_on + 1] = rune.gmcp.on(g[1], g[3], { name = g[2] }) end
+end
+local function gmcp_remove()
+  if not gmcp_on then return end
+  for _, h in ipairs(gmcp_on) do h:remove() end
+  gmcp_on = nil
+end
 -- After the end, the replies still on their way (the game answers a
 -- command about every 3 s, seen 2026-11-28): the last put, and one per
 -- item put back. Hidden until they're in, or TAIL_MAX
@@ -117,6 +135,7 @@ local function summary(r, why)
       .. (r.made > 0 and (", " .. util.commas(r.mana / r.made + 0.5) .. " per item made") or "")
   end
   if r.sleeps > 0 then parts[#parts + 1] = "slept " .. r.sleeps .. (r.sleeps == 1 and " time" or " times") end
+  if r.naps > 0 then parts[#parts + 1] = "slept through " .. r.naps .. (r.naps == 1 and " tick" or " ticks") end
   local line = "[batch] " .. name_of(r) .. " " .. why .. ": " .. table.concat(parts, ", ") .. "."
   if why == "done" then say(line) else warn(line) end
   if r.spells > 0 and r.phase ~= "count" then
@@ -157,6 +176,8 @@ local function finish(why)
   if not r then return end
   run = nil
   watch.stop()
+  nap.stop()
+  gmcp_remove()   -- each checks run first: nothing for them after the end
   alerts.clear(ALERT)
   log("ended: " .. why)
   summary(r, why)
@@ -224,13 +245,43 @@ local function progress(ok)
   if ok then say(line) else warn(line) end
 end
 
+-- Near the tick: a brew/scribe command answered (each spell, not each
+-- item - the user, 2026-11-30) with the tick NAP_SECS or less away - sleep
+-- through it (more mana back), wake at comm.tick, then the next step: the
+-- next spell, or the next blank. Not when nothing's left to make. No tick
+-- by then (NAP_SECS past when it was due): awake and on all the same
+local NAP_SECS = 8
+local function nap_end()
+  nap.stop()
+  local go = run.after_nap
+  run.after_nap = nil
+  log("tick: awake, on")
+  send("wake")
+  go()
+end
+local function then_(go)
+  local t = game.tick()
+  local more = go ~= next_blank or (not (run.target and run.made >= run.target) and run.tried < run.have)
+  if not (t and t <= NAP_SECS and more and game.state ~= 8) then go(); return end
+  run.phase, run.after_nap = "nap", go
+  run.naps = run.naps + 1
+  watch.stop()
+  log("tick in " .. t .. " s: sleeping through it")
+  send("sleep")
+  local r = run
+  nap.start(t + NAP_SECS, function() if run == r and r.phase == "nap" then nap_end() end end)
+end
+GMCP[#GMCP + 1] = { "comm.tick", "batch_tick", function()
+  if run and run.phase == "nap" then nap_end() end
+end }
+
 local function made_one()
   local kw = "'" .. run.k.item .. " " .. run.spell:gsub("%s+", "") .. "'"
   send("remove " .. kw, "put " .. kw .. " " .. run.medkit)
   run.put_due = true
   run.made, run.tried, run.spells = run.made + 1, run.tried + 1, 0
   progress(true)
-  next_blank()
+  then_(next_blank)
 end
 
 -- The triggers: on only during a batch --------------------------------
@@ -275,7 +326,7 @@ on("regex", "^You have imbued a new spell to the (?:scroll|potion)\\.", function
   if run.phase ~= "cast" then return end
   run.retries = 0
   run.spells = run.spells + 1
-  if run.spells < run.per then cast() else made_one() end
+  if run.spells < run.per then then_(cast) else made_one() end
   return util.hide(ctx)
 end, "imbued")
 
@@ -284,7 +335,7 @@ local function failed(_, ctx)
   run.retries, run.spells = 0, 0
   run.tried = run.tried + 1
   progress(false)
-  next_blank()
+  then_(next_blank)
   return util.hide(ctx)
 end
 on("regex", "^The magic enchantment has failed --- the (?:scroll|potion) vanishes\\.$", failed, "failed")
@@ -295,7 +346,7 @@ on("regex", "^You lost your concentration while trying to (?:scribe|brew) the ne
   if run.phase ~= "cast" then return end
   run.retries = run.retries + 1
   if run.retries >= MAX_RETRY then finish("ended (lost concentration " .. MAX_RETRY .. " times in a row)")
-  else cast() end
+  else then_(cast) end
   return util.hide(ctx)
 end, "concentration")
 
@@ -345,15 +396,15 @@ invmon.on(function(action, id, slot)
 end)
 
 -- GMCP: a fight ends it; mana for sleep
-rune.gmcp.on("char.status", function()
+GMCP[#GMCP + 1] = { "char.status", "batch_status", function()
   if not run then return end
   if game.state == 8 then finish("abandoned (a fight)"); return end
   -- woken by hand while sleeping it off: paused, batch resume
   if run.phase == "sleep" and game.state ~= 9 and run.slept then pause("woken"); return end
   if run.phase == "sleep" and game.state == 9 then run.slept = true end
-end, { name = "batch_status" })
+end }
 
-rune.gmcp.on("char.vitals", function()
+GMCP[#GMCP + 1] = { "char.vitals", "batch_vitals", function()
   if not run then return end
   -- mana spent: every drop counts (only spells take mana here;
   -- sleep and ticks only add) - but not one where your max changed too:
@@ -378,7 +429,7 @@ rune.gmcp.on("char.vitals", function()
   if run.phase == "sleep" and run.slept and (game.mana or 0) * 100 > (game.maxmana or math.huge) * WAKE_PCT then
     pause("mana over " .. WAKE_PCT .. "%")
   end
-end, { name = "batch_vitals" })
+end }
 
 -- The command ---------------------------------------------------------
 
@@ -427,12 +478,13 @@ local function start(kind, word, n)
   if medkit == "" or id == "" then warn("[batch] the blanks come from your medkit - set medkit and medkit_id."); return end
 
   run = { kind = kind, k = k, short = short, spell = spell, per = per, medkit = medkit,
-          made = 0, tried = 0, spells = 0, retries = 0, sleeps = 0, phase = "count",
+          made = 0, tried = 0, spells = 0, retries = 0, sleeps = 0, naps = 0, phase = "count",
           mana = 0, mana_last = game.mana, max_last = game.maxmana, off = {}, held = {} }
   local r = run
   tail.stop()
   waiting = nil
   G.set(true)
+  gmcp_add()
   invdata.count(id, { k.blank }, function(counts)
     if run ~= r then return end   -- stopped or a fight meanwhile
     if not counts then finish("not started (no count of the medkit)"); return end

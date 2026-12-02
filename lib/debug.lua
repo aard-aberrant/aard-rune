@@ -15,6 +15,8 @@
 -- status_fn (optional) returns a line shown under the topic in "debug".
 -- A topic may set dbg.filter = function(text): then "debug <topic> <text>"
 -- (anything but on/off) passes it the text and switches the topic on.
+-- A topic may set dbg.changed = function(on): called each time it's
+-- switched (to add a hook only while it's on - debug gmcp below).
 -- dbg.on is a plain field, so a check while off costs one table read; put
 -- it in front of building the message, as above.
 -- Output: gray, "15:40:12 [debug recov] ...".
@@ -75,7 +77,10 @@ rune.command.add("debug", function(args)
   if name == "" then list(); return end
   if name == "all" then
     if arg ~= "off" then util.warn("[debug] /debug all off - one at a time to switch on."); return end
-    for _, n in ipairs(order) do topics[n].on = false end
+    for _, n in ipairs(order) do
+      local t = topics[n]
+      if t.on then t.on = false; if t.changed then t.changed(false) end end
+    end
     saved = {}
     save()
     util.say("[debug] all off.")
@@ -83,19 +88,22 @@ rune.command.add("debug", function(args)
   end
   local t = topics[name]
   if not t then util.warn("[debug] no topic \"" .. name .. "\" - /debug lists them."); return end
+  local was = t.on
   if arg == "on" then t.on = true elseif arg == "off" then t.on = false
   elseif arg == "" then t.on = not t.on
   elseif t.filter then t.filter(arg); t.on = true
   else util.warn("[debug] /debug " .. name .. " [on|off]"); return end
   save()
+  if t.on ~= was and t.changed then t.changed(t.on) end
   util.say("[debug] " .. name .. " " .. (t.on and "on" or "off") .. ".")
   if t.on then show_status(t, "  ") end
 end, "debug topics: list them, switch one (bare toggles), give one a filter (/debug gmcp char.status), or all off")
 
 -- debug gmcp: every GMCP message as it comes, package and raw JSON (cut
 -- at 300 characters), before any handler runs - so next to the game's
--- lines it shows which came first. Rune's catch-all "gmcp" hook; while
--- off, one table read per message.
+-- lines it shows which came first. Rune's catch-all "gmcp" hook, added
+-- only while the topic is on (the user, 2026-12-01: nothing per message
+-- while off).
 --   /debug gmcp char.status room   only packages starting with one of these
 --   /debug gmcp all                every package again
 -- The filter stays across /reload (rune.session), as on does
@@ -114,8 +122,7 @@ local gmcp_dbg = M.topic("gmcp", "every GMCP message as it comes: package and ra
     .. " - /debug gmcp <prefix ...> | all"
 end)
 gmcp_dbg.filter = gmcp_set
-rune.hooks.on("gmcp", function(package, _, raw)
-  if not gmcp_dbg.on then return end
+local function gmcp_hook(package, _, raw)
   package = tostring(package)
   if gmcp_only[1] then
     local p, hit = package:lower(), false
@@ -127,6 +134,16 @@ rune.hooks.on("gmcp", function(package, _, raw)
   raw = tostring(raw or "")
   if #raw > 300 then raw = raw:sub(1, 300) .. "..." end
   gmcp_dbg.log(package .. " " .. raw)
-end, { name = "debug_gmcp" })
+end
+local gmcp_h
+function gmcp_dbg.changed(on)
+  if on and not gmcp_h then
+    gmcp_h = rune.hooks.on("gmcp", gmcp_hook, { name = "debug_gmcp" })
+  elseif not on and gmcp_h then
+    gmcp_h:remove()
+    gmcp_h = nil
+  end
+end
+gmcp_dbg.changed(gmcp_dbg.on)   -- on across a /reload
 
 return M

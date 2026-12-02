@@ -137,7 +137,7 @@ function combat.paoe()
   return v, nil
 end
 
--- Your heal spell, for h and rh (modules/heal.lua, modules/rheal.lua): the
+-- Your heal spell, for h and rh (modules/heal.lua, modules/zones/manorville.lua): the
 -- subclass section's heal, else incomplete healing (a subclass not known yet, too)
 function combat.heal()
   return C and C.heal or "incomplete healing"

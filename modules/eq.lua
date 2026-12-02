@@ -30,7 +30,9 @@ local say, warn = util.say, util.warn
 
 local player = require("modules.player")   -- the eq bag
 local need = player.needs("modules.eq", {
-  eqbag = "your eq bag: eqwear and dt take from it, what comes off goes in; rh's regen ring too",
+  eqbag = "your eq bag: eqwear and dt take from it, what comes off goes in; the regen ring too",
+  regen_ring = "sleep and rh: worn for regeneration, then back in the eq bag",
+  wake_ring = "getting up and rh: worn again when the regen ring comes off",
 })
 local function bag() return need("eqbag") end
 -- Paired slots need the slot named, or the game may replace the other one
@@ -380,4 +382,58 @@ help.add("eqsets", "eqsets [set | del <set>]", "the saved sets (yours marked), o
 help.add("dt", "dt <type> | next | reset", "wield the damage-type weapon for <type> (a unique start works), the next type, or back to your primary")
 help.add("d1", "d1 .. d6", "dt for the damage types in data's order")
 
-return { bag = bag, check_worn = check_worn }
+-- The regen ring (the user, 2026-12-01: as simple as possible) - sleep
+-- (modules/aliases.lua), rh (modules/zones/manorville.lua):
+--   regen_on()   not worn: get it from the eq bag and wear it (what it
+--                replaces comes off into your inventory)
+--   regen_off()  worn: remove it, back in the eq bag, wear your wake_ring
+--   off_on_wake(true)   regen_off once you're up: seen asleep (state 9),
+--                then anything else - wake, stand, attacked. The ring has
+--                to go on before you sleep (too late once asleep), but
+--                getting up has many causes, so that side watches the state.
+--                Not seen asleep within WAIT_ASLEEP s (the sleep refused):
+--                given up. off_on_wake(false) gives it up (rh's naps)
+-- Cost: one char.status handler, only from sleep until you're up.
+-- Worn or not is invmon's; it's told a moment after the game answers, so
+-- an off straight after an on (in the same second) sees it not worn yet
+local function regen_on()
+  local ring, b = need("regen_ring"), bag()
+  if not (ring and b) or invmon.where(ring) then return end
+  rune.send_raw("get " .. ring .. " " .. b .. "\nwear " .. ring)
+end
+local function regen_off()
+  local ring, b = need("regen_ring"), bag()
+  if not (ring and b) or not invmon.where(ring) then return end
+  local wake = need("wake_ring")
+  rune.send_raw("remove " .. ring .. "\nput " .. ring .. " " .. b .. (wake and ("\nwear " .. wake) or ""))
+end
+
+local WAIT_ASLEEP = 10
+local wake_h, wake_t   -- the char.status handler and its give-up timer
+local function off_on_wake(on)
+  if wake_t then wake_t:cancel(); wake_t = nil end
+  if wake_h then wake_h:remove(); wake_h = nil end
+  if not on then return end
+  local seen = game.state == 9
+  local h
+  h = rune.gmcp.on("char.status", function()   -- after modules/game.lua's (priority 1)
+    if game.state == 9 then
+      seen = true
+      if wake_t then wake_t:cancel(); wake_t = nil end
+      return
+    end
+    if not seen then return end
+    off_on_wake(false)
+    regen_off()
+  end, { name = "regen_wake" })
+  wake_h = h
+  if not seen then
+    wake_t = rune.timer.after(WAIT_ASLEEP, function()
+      wake_t = nil
+      if wake_h == h then off_on_wake(false) end
+    end)
+  end
+end
+
+return { bag = bag, check_worn = check_worn, regen_on = regen_on, regen_off = regen_off,
+  off_on_wake = off_on_wake }

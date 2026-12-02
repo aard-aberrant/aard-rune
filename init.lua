@@ -112,7 +112,6 @@ require("modules.autocast")     -- ac, the AC light
 require("modules.heal")         -- h: incomplete healing, held for the gap between kills
 require("modules.hunt")         -- autohunt, hqq
 require("modules.dps")          -- the DPS meter
-require("modules.rheal")        -- rh, sleep, the regen ring on waking
 require("modules.pup")          -- pup: powerup pace
 require("modules.doubles")      -- 2XP / 2QP lights, double
 require("modules.instinct")     -- inst: instinct above 0 on one line, copied

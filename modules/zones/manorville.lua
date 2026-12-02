@@ -11,6 +11,8 @@
 --   restock stop     stop (anything already sent still happens)
 --   arriving home    the home chores (travel's T.home_chores: gulp, the
 --                    bank), hidden - every arrival
+--   rh [stop]        heal to above 95% HP (below)
+--   prh [stop]       asleep through each tick, nothing else (below rh)
 -- Your character's section of data/player.lua, read from the file at each
 -- restock (not declared with modules/player.lua - /player doesn't list
 -- these, and a /player set doesn't reach them):
@@ -56,10 +58,223 @@ local T = require("modules.travel")        -- the walks, g
 
 local say, warn, hide = util.say, util.warn, util.hide
 
--- Home (data/portals.lua's home_vnum): the chores - gulp, the bank - each
--- time you arrive (the user, 2026-11-30: every arrival, however you came;
--- typed home while there: travel does them on "already in your home")
-A.on_room(T.cfg.home_vnum, T.home_chores)
+-- The manor ------------------------------------------------------------------
+-- Your manor is one room: home (data/portals.lua's home_vnum). What only
+-- happens there (the user, 2026-12-01):
+--   the home chores - gulp, the bank - each time you arrive (the user,
+--     2026-11-30: every arrival, however you came; typed home while
+--     there: travel does them on "already in your home")
+--   rh, prh - refused anywhere else; leaving the room while one runs ends
+--     it as its stop does (manor_leave: a room.info handler, only while it
+--     runs)
+local MANOR = T.cfg.home_vnum
+local function in_manor() return game.room.num == MANOR end
+local function manor_leave(fn)
+  return rune.gmcp.on("room.info", function()
+    if not in_manor() then fn() end
+  end, { name = "manor_leave" })
+end
+A.on_room(MANOR, T.home_chores)
+
+-- rh: heal to above 95% HP (the user, 2026-12-01 - only here: the manor
+-- has expedited healing). The regen ring on at the start (modules/eq.lua)
+-- and on throughout; then each second:
+--   1. over 95% HP: done - on into prh (below; the user, 2026-12-01), the
+--      ring left on for it; HP, mana and moves already full: the ring off
+--   2. the tick NAP (5) s or less away, or the last cast out of mana:
+--      sleep (plain - the ring is on), wake 1 s after the tick, go on
+--   3. else your heal (modules/combat.lua's heal), the next one once HP
+--      has gone up (char.vitals) or CAST_WAIT (5) s have passed
+--   rh stop   end it: awake, the ring off; asleep, off once you're up
+-- Leaving the manor ends it as rh stop does (you can only walk out awake).
+-- Out of mana: the drop a landed cast took, kept (cost) - below it, a nap
+-- with no cast - and the game's refusal (GUESS, not seen: "You don't have
+-- enough mana").
+-- Cost: the 1 s timer and two GMCP handlers, only while rh runs.
+local eq = require("modules.eq")
+local combat = require("modules.combat")
+local NAP, CAST_WAIT = 5, 5
+local prh            -- prh's state while it runs (below rh); nil: not
+local prh_start      -- prh's start (below): rh goes on into it
+local rh             -- { loop, tick_h, vitals_h, out, cast } while running; nil: not
+local cost           -- mana a landed cast took
+local function hp_pct()
+  return game.maxhp and game.maxhp > 0 and game.hp and game.hp * 100 / game.maxhp or 0
+end
+
+local function rh_end()
+  local r = rh
+  if not r then return end
+  rh = nil
+  r.loop:cancel(); r.vitals_h:remove(); r.tick_h:remove(); r.oom:remove(); r.room_h:remove()
+  if r.wake then r.wake:cancel() end
+end
+
+local function rh_stop(why)
+  if not rh then return end
+  rh_end()
+  if game.state ~= 9 then eq.regen_off() else eq.off_on_wake(true) end
+  say("[rh] " .. why .. (game.state == 9 and " - the regen ring comes off when you're up." or "."))
+end
+
+local function nap(r)
+  r.asleep = true
+  rune.send_raw("sleep")
+end
+
+local function second()
+  local r = rh
+  if not r or r.asleep then return end
+  if hp_pct() > 95 then
+    rh_end()
+    say(string.format("[rh] done - HP %d%%.", hp_pct()))
+    if not prh_start() then eq.regen_off() end
+    return
+  end
+  local t = game.tick()
+  if (t and t <= NAP) or r.out or (cost and (game.mana or 0) < cost) then r.out = false; nap(r); return end
+  local now = os.time()
+  if r.cast and now - r.cast.at < CAST_WAIT then return end
+  r.cast = { at = now, hp = game.hp or 0, mana = game.mana or 0 }
+  rune.send_raw("cast '" .. combat.heal() .. "'")
+end
+
+A.alias.exact("rh", function(args)
+  if util.trim(args) == "stop" then
+    if not rh then say("[rh] not running."); return end
+    rh_stop("stopped")
+    return
+  end
+  if rh then warn("[rh] already running - rh stop to end it."); return end
+  if prh then warn("[rh] prh is running - prh stop first."); return end
+  if not in_manor() then warn("[rh] only in your manor."); return end
+  eq.regen_on()
+  eq.off_on_wake(false)   -- a sleep's watch given up: rh's own wakes keep the ring
+  local r = {}
+  rh = r
+  r.room_h = manor_leave(function() rh_stop("ended - you left the manor") end)
+  -- a cast landed: HP up - its cost kept, the next cast 2 s on (spell lag)
+  r.vitals_h = rune.gmcp.on("char.vitals", function()
+    local c = r.cast
+    if c and (game.hp or 0) > c.hp then
+      local spent = c.mana - (game.mana or c.mana)
+      if spent > 0 then cost = spent end
+      c.at = os.time() - CAST_WAIT + 2
+      c.hp = math.huge   -- landed: no second count
+    end
+  end, { name = "rh_vitals" })
+  -- asleep at the tick: awake 1 s after it, then on
+  r.tick_h = rune.gmcp.on("comm.tick", function()
+    if not r.asleep then return end
+    r.wake = rune.timer.after(1, function()
+      r.wake = nil
+      if rh ~= r then return end
+      r.asleep, r.cast = false, nil
+      rune.send_raw("wake")
+    end)
+  end, { name = "rh_tick" })
+  r.oom = rune.trigger.starts("You don't have enough mana", function()
+    if rh == r then r.out = true end
+  end, { name = "rh_no_mana" })
+  r.loop = rune.timer.every(1, second)
+  say("[rh] healing to above 95%. rh stop to end.")
+  second()
+end)
+A.help("rh", "rh [stop]", "(in your manor) heal to above 95% HP: regen ring on, your heal spell, asleep through each tick (and when out of mana), awake 1 s after it; then on into prh")
+
+-- prh: asleep from PRH_BEFORE (2) s before each tick to PRH_AFTER (1) s
+-- after it, the rings as the sleep alias's (modules/eq.lua): the regen
+-- ring on before each sleep and its watch started - it swaps the rings back
+-- once you're up, so prh's wake is a plain wake and its end does nothing
+-- to them; no casting (the user, 2026-12-01).
+-- Ends when HP, mana and moves are all at least FULL (99.9) % (the user,
+-- 2026-12-01 - the flux ring's bonus can put HP over 100%):
+-- checked at the start and each time the next sleep is timed (awake, after
+-- each tick's wake).
+-- The sleep is timed from game.tick() (whole seconds); at each comm.tick,
+-- asleep: awake PRH_AFTER s on, then the next sleep timed again.
+--   prh stop   end it, asleep or awake as you are
+-- Leaving the manor ends it. Not with rh running (each refuses the other).
+-- Cost: one comm.tick handler and one timer, only while prh runs.
+local PRH_BEFORE, PRH_AFTER = 2, 1
+
+local function prh_end(why)
+  local p = prh
+  if not p then return end
+  prh = nil
+  p.tick_h:remove(); p.room_h:remove()
+  if p.t then p.t:cancel() end
+  say("[prh] " .. why .. ".")
+end
+
+-- the one timer: fn in secs, unless prh has ended or restarted by then
+local function prh_at(p, secs, fn)
+  if p.t then p.t:cancel() end
+  p.t = rune.timer.after(secs, function()
+    p.t = nil
+    if prh == p then fn() end
+  end)
+end
+
+local FULL = 99.9
+local function pct(cur, max) return max and max > 0 and (cur or 0) * 100 / max or 0 end
+local function full()
+  return pct(game.hp, game.maxhp) >= FULL and pct(game.mana, game.maxmana) >= FULL
+    and pct(game.moves, game.maxmoves) >= FULL
+end
+
+local function prh_sleep(p)
+  p.asleep = true
+  eq.regen_on()
+  rune.send_raw("sleep")
+  eq.off_on_wake(true)
+end
+
+local function prh_next(p)
+  if full() then prh_end("done - HP, mana and moves full"); return end
+  local t = game.tick()
+  if not t then return end   -- no tick seen yet: the first comm.tick times it
+  if t > PRH_BEFORE then
+    prh_at(p, t - PRH_BEFORE, function() prh_sleep(p) end)
+  elseif not p.asleep then
+    prh_sleep(p)
+  end
+end
+
+A.alias.exact("prh", function(args)
+  if util.trim(args) == "stop" then
+    if not prh then say("[prh] not running."); return end
+    prh_end("stopped")
+    return
+  end
+  if prh then warn("[prh] already running - prh stop to end it."); return end
+  if rh then warn("[prh] rh is running - rh stop first."); return end
+  if not in_manor() then warn("[prh] only in your manor."); return end
+  prh_start()
+end)
+
+-- true: started; false: HP, mana and moves already full
+function prh_start()
+  if full() then say("[prh] HP, mana and moves already full."); return false end
+  local p = {}
+  prh = p
+  p.room_h = manor_leave(function() prh_end("ended - you left the manor") end)
+  p.tick_h = rune.gmcp.on("comm.tick", function()
+    if p.asleep then
+      prh_at(p, PRH_AFTER, function()
+        p.asleep = false
+        rune.send_raw("wake")
+        prh_next(p)
+      end)
+    else
+      prh_next(p)
+    end
+  end, { name = "prh_tick" })
+  say("[prh] asleep " .. PRH_BEFORE .. " s before each tick, awake " .. PRH_AFTER .. " s after. prh stop to end.")
+  prh_next(p)
+  return true
+end
+A.help("prh", "prh [stop]", "(in your manor) asleep 2 s before each tick, awake 1 s after it until HP, mana and moves are all at least 99.9% - the rings swapped as sleep's each time, no casting")
 
 -- Your section of data/player.lua, read now; nil after a warning
 local function section()
@@ -243,6 +458,8 @@ end, { name = "restock_fight" })
 
 -- leaving manorville mid-restock: stay till it's done; else nothing left over
 A.on_unload(function()
+  rh_stop("ended - you left the manor")
+  prh_end("ended - you left the manor")
   if legs or on_count or on_room then A.keep(); return end
   arrive.stop(); bought.stop(); no_reply.stop(); row_off(); no_room_reply.stop(); room_off()
 end)

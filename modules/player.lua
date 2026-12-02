@@ -5,7 +5,7 @@
 -- Read once at load: /reload after editing.
 --
 -- Modules say what they need, so the list is in code, beside its use:
---   local need = player.needs("modules.rheal", {
+--   local need = player.needs("modules.eq", {
 --     regen_ring = "rh: worn for regeneration, then back in the eq bag",
 --   })
 --   need("regen_ring")         -- the value; missing: a warning, nil

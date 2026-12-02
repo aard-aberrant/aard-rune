@@ -4,7 +4,7 @@
 -- value from data/player.lua, {get key} "get <item> <medkit>" for a
 -- consumable (modules/player.lua; the keys declared below) - one missing:
 -- a warning, nothing sent. aa, kk (modules/combat.lua), d1-d6
--- (modules/eq.lua) and sleep (modules/rheal.lua) are elsewhere. modules/travel.lua's speedwalk
+-- (modules/eq.lua) are elsewhere; sleep is below the table. modules/travel.lua's speedwalk
 -- hands these over first: su and dd are made of direction letters.
 
 local util = require("lib.util")
@@ -226,5 +226,12 @@ for name, body in pairs(A) do
     .. (key and (" - " .. key .. " may be a list, best first: the first the medkit has") or "")
     .. (su and "; autoassist is toggled first and left as it was" or ""))
 end
+
+-- sleep: the regen ring on, then sleep; once you're up (wake, stand,
+-- attacked) the ring off and your wake_ring back on (modules/eq.lua's
+-- regen_on / off_on_wake - the user, 2026-12-01)
+local eq = require("modules.eq")
+rune.alias.exact("sleep", function() eq.regen_on(); rune.send_raw("sleep"); eq.off_on_wake(true) end)
+help.add("sleep", "sleep", "the regen ring on (if it isn't), then sleep; once you're up (wake, stand ...) the ring off into the eq bag and your wake_ring back on")
 
 return aliases
