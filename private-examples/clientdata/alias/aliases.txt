@@ -1,0 +1,5 @@
+gq = get all;put all bag
+tend = uncurse;wear {light}
+qa = get {heal.item} {medkit};{heal.act} {heal.item}
+qs = get {mana.item} {medkit};{mana.act} {mana.item}
+qd = get {moves.item} {medkit};{moves.act} {moves.item}
