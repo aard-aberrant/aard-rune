@@ -1013,11 +1013,19 @@ rune.alias.exact("g", function(args)
   if zones[1] then go_zones(zones, text, "\"" .. text .. "\""); return end
   local labs, n = labels_matching(text)
   if n == 0 then
-    -- Last: rooms whose name contains it, anywhere - one: there; several: a picker
+    -- Last: rooms whose name contains it, anywhere - one: there; several: a
+    -- picker with a row per room (same-named rooms told apart by vnum), the
+    -- ones in this area first, each group nearest first
+    local hr = M.here and M.rooms[M.here]
+    local zone = hr and hr.area ~= "" and hr.area or nil
     local choices = {}
     for key, set in pairs(rooms_matching(text)) do
       local name, area = key:match("^(.*)\t(.*)$")
-      choices[#choices + 1] = { text = name, desc = "room, " .. area_label(area), set = set, what = name }
+      local desc, rank = "room, " .. area_label(area), area == zone and 0 or 1
+      for v in pairs(set) do
+        choices[#choices + 1] = { text = name, desc = desc .. " (" .. v .. ")", set = { [v] = true },
+                                  what = name, rank = rank }
+      end
     end
     if #choices == 0 then warn("[travel] g: no area, label or room matches \"" .. text .. "\"."); return end
     if #choices == 1 then T.go_nearest(choices[1].set, choices[1].what); return end

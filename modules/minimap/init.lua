@@ -145,19 +145,22 @@ end)
 
 -- The block is one Rune span, <MAPSTART> to <MAPEND>, all of it hidden
 -- (gag): the action runs once at <MAPEND> with its lines. A block that
--- answers a typed map is echoed to the main output as well
-rune.trigger.exact("<MAPSTART>", function(_, ctx)
-  local lines = ctx.lines
-  map_buf = {}
-  for i = 2, #lines do
-    local clean = lines[i]:clean()
-    if clean ~= "<MAPEND>" then map_buf[#map_buf + 1] = { raw = lines[i]:raw(), clean = clean } end
-  end
-  if show_next then
-    show_next = false
+-- answers a typed map is echoed to the main output as well.
+-- Cut short: Rune closes every open span when local output or a send
+-- comes while a server line is only partly in (session/inbound.go,
+-- finishPartialLine) - an arrival's room.info messages, mid-block, now and
+-- then (seen live: the box's bottom and <MAPEND> in the main output). A
+-- span without <MAPEND> turns on map_tail, which hides the rest up to
+-- <MAPEND>, adds it, and draws again. Cost: none per line - map_tail is
+-- off except after a cut
+local map_tail
+local tail = nil   -- { show, quiet, n } while map_tail runs
+local TAIL_MAX = 120
+
+local function map_done(show, quiet)
+  if show then
     for _, l in ipairs(map_buf) do rune.echo(l.raw) end
-  elseif quiet_next then
-    quiet_next = false
+  elseif quiet then
     util.eat_blanks("<MAPEND>")
   end
   dark, stale, block_seen = false, false, true
@@ -167,6 +170,42 @@ rune.trigger.exact("<MAPSTART>", function(_, ctx)
   if dbg.on then
     dbg.log("map block: " .. util.trim(colors.strip(parts.name[1] or "?")) .. " (state " .. tostring(game.state) .. ")")
   end
+end
+
+map_tail = rune.trigger.starts("", function(_, ctx)
+  local t = tail
+  if not t then map_tail:disable(); return end
+  local clean = ctx.line:clean()
+  t.n = t.n + 1
+  if clean ~= "<MAPEND>" then
+    map_buf[#map_buf + 1] = { raw = ctx.line:raw(), clean = clean }
+    if t.n < TAIL_MAX then return false end
+  end
+  tail = nil
+  map_tail:disable()
+  if dbg.on then dbg.log("map block: cut short, " .. t.n .. " more lines taken") end
+  map_done(t.show, t.quiet)
+  return false
+end, { name = "minimap_tail", priority = 10 })
+map_tail:disable()
+
+rune.trigger.exact("<MAPSTART>", function(_, ctx)
+  local lines = ctx.lines
+  map_buf = {}
+  local ended = false
+  for i = 2, #lines do
+    local clean = lines[i]:clean()
+    if clean ~= "<MAPEND>" then map_buf[#map_buf + 1] = { raw = lines[i]:raw(), clean = clean }
+    else ended = true end
+  end
+  local show, quiet = show_next, quiet_next and not show_next
+  show_next, quiet_next = false, false
+  if not ended then
+    tail = { show = show, quiet = quiet, n = 0 }
+    map_tail:enable()
+    return
+  end
+  map_done(show, quiet)
 end, { name = "aard_map", priority = 10, gag = true, span = { to = "^<MAPEND>$", max = 120 } })
 
 -- A room you can't see (heighten senses off) shows "You see nothing but

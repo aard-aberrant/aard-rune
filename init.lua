@@ -80,14 +80,14 @@ end
 -- The Rune this config needs, by version (see
 -- util.rune_at_least): what client/util.lua and the modules use - 0 s timers,
 -- the quarantined hook, rune.profile and its snapshots, rune.state_dir,
--- rune.input.echo: v0.14.0-5 (v0.15.0 once released). A module
+-- rune.input.echo: v0.15.0. A module
 -- needing something newer checks for itself (util.need_rune at its top:
 -- only it fails to load). Too old: reported as a failure above (red line,
 -- LOAD alert); the config loads on
-local RUNE_MIN = "v0.14.0-5"
+local RUNE_MIN = "v0.15.0"
 if not util.rune_at_least(RUNE_MIN) then
   load_failed("Rune " .. tostring(rune.version), "build too old - needs " .. RUNE_MIN
-    .. " or newer (rune.input.echo, rune.state_dir, profile snapshots); rebuild from upstream main, git fetch --tags first")
+    .. " or newer (rune.input.echo, rune.state_dir, profile snapshots); update Rune")
 end
 -- /profile startup (client/profile.lua, which wraps Rune's /profile). After
 -- /profile startup run, it times every require from here to startup_end()

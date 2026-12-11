@@ -1,6 +1,6 @@
 # Aardwolf for Rune
 
-A personal setup for playing [Aardwolf](https://www.aardwolf.com) in the
+A setup for playing [Aardwolf](https://www.aardwolf.com) in the
 [Rune](https://github.com/mmcdole/rune) MUD client.
 
 It adds a set of panes around the game's output (group, info, minimap, affects,
@@ -11,7 +11,7 @@ game's own tags wherever it can, and through its text only where those can't tel
 
 ## Setup
 
-1. **Rune** v0.14.0-5 or newer (upstream main for now; v0.15.0 once released).
+1. **Rune** v0.15.0 or newer.
    `init.lua` checks the version at load and reports a build that's too old.
 2. **This folder** is Rune's config directory: put it at `~/.config/rune`.
    Rune runs `init.lua` from there at start and on `/reload`.
@@ -96,7 +96,7 @@ header comment documents its own commands. The ones used most:
 
 | | |
 |---|---|
-| `g` | home (a private zone script can run chores there) |
+| `g` | home (an area script of your own can run chores there) |
 | `g <area\|label\|vnum\|room>`, `ga <text>` | go anywhere (a picker if several match); in this area |
 | `13s`, `3e2n` | speedwalk |
 | `portal [name]` | wear a portal from the portal bag, by its area; bare: back to the default portal |
@@ -104,14 +104,13 @@ header comment documents its own commands. The ones used most:
 | `map edit label <word>`, `map labels` | name the room you're in; every label |
 | `map exit`, `map link`, `map plan record` | custom exits: by hand, by doing it, or recorded |
 | `me <dir>` | make this exit open its door first (routes send `open <dir>;<dir>`) |
-| `qx`, `qc` | go to the quest mob; home and quest complete |
-| `cn`, `cp` | go to the next campaign mob; the campaign list |
+| `qx`, `qc` | go to the quest mob's area, then `qx` again to its room; home and quest complete |
+| `cn`, `cp` | go to the next campaign mob's area, then `cn` again to its room; the campaign list |
 | `target`, `gm <mob>`, `hunt` | the target; go to it; hunt it |
 | `k`, `kk`, `aa`, `ac` | your attacks; autocast on/off |
 | `h` | heal spell: now, or in a fight after the kill |
 | `defer <commands>` | hold commands (`;` between them) until the fight ends |
 | `sleep`, `wake`, `stand` | with the regen ring swapped on and off |
-| `rh`, `prh`, `restock` | in the manor (a private zone script): heal up, rest up; refill the medkit |
 | `su`, `spup`, `batch` | spellups; a spellup session; brew or scribe in batches |
 | `dps`, `pup` | damage and powerup sessions |
 | `eqwear`, `eqsave`, `eqcheck`, `eqsets`, `dt` | gear sets; damage-type weapons |
@@ -129,7 +128,7 @@ Client tools are slash commands:
 | `/copy <n> [comms]` | the last n lines of the main (or comms) pane to the clipboard |
 | `/log start [comms] [raw] [file]`, `/log stop` | log to `~/.local/state/rune/userlogs/` |
 | `/debug [topic] [on\|off]` | debug output, by topic |
-| `/profile on`, `off`, `report`, `save`, `compare`, `list` | Rune's own: time every handler, keep runs and compare them (until you quit Rune) |
+| `/profile on`, `off`, `report`, `save`, `load`, `list`, `compare`, `delete` | Rune's own: time every handler; keep runs and compare them (saved in Rune's state directory, kept across restarts) |
 | `/profile startup run`, `/profile startup` | ours: time init.lua's requires on the next `/reload`, then show them |
 
 **Keys:** Ctrl+E goes to the end of the input line (Rune's edit-in-editor moves
@@ -138,35 +137,39 @@ to Alt+E). F12 switches the mouse between wheel scrolling and selecting text.
 ## The files
 
 ```
-init.lua    sets Rune up and loads every feature
-client/        the framework's shared code: util (with the hidden tagged-reply
-            reader), help, debug, /profile, and the client's tools
-client/ui/         the display framework: colors, theme, the data (view), the display
-            engine (screen), the generic widgets (widgets/), and the generic
-            processors and formatters (process, format)
-modules/    everything that does something in the game, a folder each: GMCP
-            state, tags, the map and travel, targets, quest, campaign, fights,
-            gear, hosting ... In each, init.lua is the module; process.lua
-            (its data to what a widget compares) and format.lua (that value
-            to the text shown) when it shows something
-modules/core/  always loaded: game (GMCP state, holding things for the end
-               of a fight), player (your data), tags, areas (the game's
-               areas, and loading their scripts), invmon (what you wear),
-               inventory (container counts); the rest load from
-               private/playerdata/modules.lua
-areas/  one folder per area: its script (<zone>.lua, only while you're
-                in it), its init.lua (a module: what works anywhere), its data
-display/    the default screen: the containers, a file per pane, the theme
-            (colors); a file at the same path in private/display/ replaces it
-private/    yours, git-ignored: playerdata/ (characters/<name>/: your
-            character, gear sets, weapons, portals; classes, modules,
-            affects), moduledata/ (the room map and labels, notes, your
-            logins), clientdata/ (acts, aliases), display/ (your colors),
-            School of Horror keywords, and your own modules: a file at the same path as a shared one
-            replaces it, one only here is added (private/areas/
-            for areas of your own)
+init.lua           sets Rune up and loads every feature
+client/            the framework's shared code: util (with the hidden
+                   tagged-reply reader), help, debug, /profile, and the
+                   client's tools
+client/ui/         the display framework: colors, theme, the data (view), the
+                   display engine (screen), the generic widgets (widgets/),
+                   and the generic processors and formatters (process, format)
+modules/           everything that does something in the game, a folder each:
+                   GMCP state, tags, the map and travel, targets, quest,
+                   campaign, fights, gear, hosting ... In each, init.lua is
+                   the module; process.lua (its data to what a widget
+                   compares) and format.lua (that value to the text shown)
+                   when it shows something
+modules/core/      always loaded: game (GMCP state, holding things for the end
+                   of a fight), player (your data), tags, areas (the game's
+                   areas, and loading their scripts), invmon (what you wear),
+                   inventory (container counts); the rest load from
+                   private/playerdata/modules.lua
+areas/             one folder per area: its script (<zone>.lua, only while
+                   you're in it), its init.lua (a module: what works
+                   anywhere), its data
+display/           the default screen: the containers, a file per pane, the
+                   theme (colors); a file at the same path in private/display/
+                   replaces it
+private/           yours, git-ignored: playerdata/ (characters/<name>/: your
+                   character, gear sets, weapons, portals; classes, modules,
+                   affects), moduledata/ (the room map and labels, notes, your
+                   logins), clientdata/ (acts, aliases), display/ (your
+                   colors), School of Horror keywords, and your own modules: a
+                   file at the same path as a shared one replaces it, one only
+                   here is added (private/areas/ for areas of your own)
 private-examples/  what each private file looks like
-migrate/    moving from another client: a TinTin++ map converter
+migrate/           moving from another client: a TinTin++ map converter
 ```
 
 Files the setup writes all go in `private/`: the map, labels, gear sets, notes,

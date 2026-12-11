@@ -1,7 +1,8 @@
 -- Profiling, on Rune's own profiler.
 -- Rune's /profile does the timing and the snapshots: on, off, report,
--- reset, save, list, compare, drop (/help profile). Snapshots live in
--- rune.session: they survive /reload, not quitting Rune.
+-- reset, save, load, list, compare, delete (/help profile). Snapshots are
+-- files in Rune's state directory (<state_dir>/profiles): they outlast
+-- quitting Rune.
 -- This file adds one thing Rune's profiler can't see, script loading, as
 -- a subcommand of Rune's /profile (wrapped, as client/help.lua wraps /help:
 -- everything else goes to Rune's handler unchanged):
