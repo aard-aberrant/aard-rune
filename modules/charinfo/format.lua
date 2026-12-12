@@ -7,9 +7,6 @@ local paint, floor, concat = screen.paint, math.floor, table.concat
 
 local M = {}
 
--- TRN: the number, or "--" until known
-function M.trains(t) return type(t) == "number" and num(t) or t end
-
 -- HR / DR: the value, red when under the minimum
 function M.vs_min(k) return num(floor(k / 2)) end
 function M.vs_min_color(k) return k % 2 == 1 and theme.danger or theme.value end

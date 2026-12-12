@@ -25,11 +25,11 @@ local minutes = F.rule({ 5 }, { "danger", "value" })
 function M.quest_left(v) return v == "K" and "killed, return to QM" or num(v) .. "m left" end
 function M.quest_left_color(v) return v == "K" and theme.danger or minutes(v) end
 
--- QST: minutes (red under 3), RD, AC (red after the warning), "--"
+-- QST: minutes (red under 3), RD, AC (red after the warning)
 -- (theme.quest comes with its module: read when drawn)
 local qst_minutes = F.rule({ 3 }, { "danger", "value" })
 local COLOR = { RD = function() return theme.quest.ready end, ACW = function() return theme.danger end,
-                AC = function() return theme.quest.active end, ["--"] = function() return theme.unavailable end }
+                AC = function() return theme.quest.active end }
 function M.qst(k) return k == "ACW" and "AC" or tostring(k) end
 function M.qst_color(k) return type(k) == "number" and qst_minutes(k) or COLOR[k]() end
 

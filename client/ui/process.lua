@@ -36,11 +36,6 @@ function P.below(n)
   return function(v) if v and v < n then return v end end
 end
 
--- v, or d while it's nil: either(0) shows 0 until known
-function P.either(d)
-  return function(v) if v == nil then return d end return v end
-end
-
 -- flash: 2 and 1 each other second while on, 0 while off (with every = 1)
 function P.flash(on, now) return on and (now % 2 == 0 and 2 or 1) or 0 end
 

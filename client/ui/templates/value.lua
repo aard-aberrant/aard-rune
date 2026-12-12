@@ -14,8 +14,10 @@
 --     "*" any other state. A state it doesn't name: color as above
 --   label_color: the label's own color; whole = true: color covers the
 --     label too; whole(v) -> true: the same, for that value only
---   missing: the whole text while the value is nil (default: nothing);
---     zero: the whole text while it's 0 (default: shown as any value)
+--   missing: drawn in place of the value while it's nil, after the label
+--     and padded to w (paint it: missing = paint(theme.unavailable, "--"));
+--     default, or "": nothing at all, label and gaps too.
+--     zero: the same while it's 0 (default: shown as any value)
 --   before, after: gaps (the layout's), drawn only while it shows something
 local screen = require("client.ui.screen")
 local theme = require("client.ui.theme")
@@ -40,9 +42,14 @@ return screen.add_widget("value", function(panel, t)
   local label, show, w, color, missing, zero, whole = t.label or "", t.show or num, t.w, t.color, t.missing, t.zero, t.whole
   -- the gaps (before, after) joined here, not by a wrapper: no extra call per change
   local b, a = t.before or "", t.after or ""
-  local function gapped(s) if s == nil or s == "" then return s end return b .. s .. a end
-  missing, zero = gapped(missing), gapped(zero)
   if t.label_color then label = paint(t.label_color, label) end
+  -- a placeholder: after the label, padded, in the gaps - built once
+  local function placeholder(s)
+    if s == nil or s == "" then return s end
+    if w then s = pad(s, w) end
+    return b .. label .. s .. a
+  end
+  missing, zero = placeholder(missing), placeholder(zero)
   local pick = type(color) == "function" and color or function() return color or theme.value end
   if t.styles then
     local by, base = {}, pick

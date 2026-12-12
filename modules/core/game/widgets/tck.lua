@@ -8,4 +8,4 @@ local paint = require("client.ui.screen").paint
 
 return widget.countdown { source = "tick", label = "TCK ", w = 2,
   color = F.rule({ 10 }, { "danger", "value" }),
-  missing = "TCK " .. paint(theme.unavailable, "--") }
+  missing = paint(theme.unavailable, "--") }

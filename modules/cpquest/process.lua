@@ -23,13 +23,13 @@ function P.quest_left(on, killed, ends, now)
 end
 
 -- QST (status bar): minutes until you can quest, "RD" ready, "AC" on one
--- ("ACW" after the warning), "--" not known. (source: quest.state,
+-- ("ACW" after the warning), nil not known. (source: quest.state,
 -- quest.ready_at, quest.warn)
 function P.qst(state, at, warn, now)
   if state == "wait" and at and at > now then return (mins_left(at, now)) end
   if state == "wait" or state == "ready" then return "RD" end
   if state == "active" then return warn and "ACW" or "AC" end
-  return "--"
+  return nil
 end
 
 -- The campaign -------------------------------------------------------------

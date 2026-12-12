@@ -235,7 +235,8 @@ walk stalls.
 - **The status rows** (`display/status.lua`) are two native Rune bars, `status1`
   and `status2`, which Rune polls every 250 ms. Row 1 is timers and running measures
   (clocks, countdowns, DPS, PUP), row 2 is you (your stats, then the enemy). A row-1 segment
-  with nothing running shows a gray `--`, padded to its usual width. Each segment is a widget
+  with nothing running shows a gray `--`, padded to its usual width: its processor
+  returns `nil`, and the widget's `missing` draws the `--`. Each segment is a widget
   file in its module (`modules/<module>/widgets/`); `status.lua` only places them, in order,
   with the gaps between them. Every field has a fixed width, so nothing moves during play
   (LVL alone goes, at level 201). DPS and PUP are nested containers: their state (live, last, none) picks the colors of the

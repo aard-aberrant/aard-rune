@@ -16,7 +16,7 @@ return widget.container { label = "DPS ", w = 11, every = EVERY,
   alt = { none = paint(theme.unavailable, "--") },
   children = {
     widget.value { source = "dps.rate", every = EVERY, w = 5, styles = { live = "on", ["*"] = "muted" },
-      missing = paint(theme.unavailable, "--   ") },
+      missing = paint(theme.unavailable, "--") },
     widget.widget { text = " " },
     widget.timer { source = "dps.secs", every = EVERY, w = 5, styles = { live = "value", ["*"] = "muted" } },
   } }

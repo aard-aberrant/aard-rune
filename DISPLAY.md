@@ -125,7 +125,7 @@ widget file requires the one it uses (`require("client.ui.templates.value")`).
 
 | Widget | Shows | Example |
 |---|---|---|
-| `value` | a label and a value: `show` (text), `color` (or `color(v)`), `w` (width), `missing` (while nil), `zero` | `TNL 1234` |
+| `value` | a label and a value: `show` (text), `color` (or `color(v)`), `w` (width), `missing` (while nil: after the label, padded to `w`), `zero` | `TNL 1234` |
 | `tenths` | any number to one place (a `value`) | `HP 87.5` with `process = P.pct` |
 | `countdown` | seconds or minutes left until a moment (a `value`) | `TCK 12` |
 | `timer` | a length of time as m:ss (a `value`) | DPS's `1:05` |
@@ -186,7 +186,11 @@ return widget.value { source = "steps.n", w = 5, process = PS.hundreds, show = F
   returns **one** value: a number, a string or a boolean, compared with `~=`
   to the last one. Only a change redraws the widget, so round to what will
   be shown. Here the 99 steps between hundreds cost a compare each and no
-  redraw. `nil` means nothing to show.
+  redraw. `nil` means not known, or nothing to show. Return `nil`, never a
+  stand-in like `-1` or `"--"`: what the widget draws then is its own
+  business: a value's `missing`, nothing by default, or
+  `missing = paint(theme.unavailable, "--")` for a gray `--` after its
+  label, padded to its width.
 - **A formatter** turns that value into the text (colors included, through
   `theme.*`). It runs only when the value changed.
 - **Where they go:** `modules/<module>/process.lua` and `modules/<module>/format.lua`, in
@@ -310,7 +314,8 @@ nothing runs per pass, per data change or per redraw.
   with what gaps. The only widget defined there is the
   layout's own SCR.
 - Nothing game-specific goes in `client/ui/templates/`.
-- A processor returns one small value, rounded to what's shown.
+- A processor returns one small value, rounded to what's shown, and `nil`
+  when it doesn't know.
 - Processors and formatters live in the folder of the module whose data
   they read.
 - A module that changes a field the layout has replaces it, in its
