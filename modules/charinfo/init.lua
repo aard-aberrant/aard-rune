@@ -1,6 +1,6 @@
 -- Your character's gold, points and stats (require("modules.charinfo")), from GMCP char.worth and
--- char.stats - data only: the info pane (display/info.lua)
--- shows it.
+-- char.stats - data only: the info pane
+-- shows it (widgets/charinfo.lua, placed by display/info.lua).
 -- The minimums below which the pane shows red: the defaults; your subclass's
 -- section of private/playerdata/classes.lua (modules/core/player/init.lua) may set
 -- its own: hr_min, dr_min, stat_min, and stat_ignore (the stats not

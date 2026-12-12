@@ -4,11 +4,11 @@
 --     not known. It is rounded to tenths before it is compared, so only a
 --     change you'd see redraws it
 -- Shown as panel:value shows a value (label, w, color, styles, missing,
--- zero, whole ... - client/ui/widgets/value.lua); color(v) gets the rounded
+-- zero, whole ... - client/ui/templates/value.lua); color(v) gets the rounded
 -- number. HP as a percent: source = "hp", process = P.pct (client/ui/process.lua).
 local screen = require("client.ui.screen")
 local floor, fmt = math.floor, string.format
-require("client.ui.widgets.value")
+require("client.ui.templates.value")
 
 local function show(v) return fmt("%.1f", v) end
 local function first(v) return v end

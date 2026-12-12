@@ -25,6 +25,7 @@
 -- target.learn_kw(kw): a keyword found elsewhere, kept if it has none
 
 local util = require("client.util")
+local view = require("client.ui.view")
 local game = require("modules.core.game")       -- the area you're in
 local tags = require("modules.core.tags")       -- no check while a walk is running
 local travel = require("modules.travel")   -- where, probe, go_area, go_room
@@ -52,9 +53,17 @@ local function area_name(zone)
   return a and a.name or zone
 end
 
+-- target.name: what the status row shows (widgets/target.lua) - the
+-- name, else the keyword; nil while none is set
+local V = view.provides("aard.target", "the target", {
+  ["target.name"] = { "text", "the target's name, else its keyword; nil: none" },
+})
 local listeners = {}
 function target.on_change(fn) listeners[#listeners + 1] = fn end
-local function changed() for _, fn in ipairs(listeners) do fn(cur) end end
+local function changed()
+  V.set("target.name", cur and (cur.name or cur.kw) or nil); V.publish()
+  for _, fn in ipairs(listeners) do fn(cur) end
+end
 
 function target.get() return cur end
 

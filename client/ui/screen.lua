@@ -12,9 +12,10 @@
 -- screen.apply(): an arrangement straight cuts can't split, space no
 -- container covers, two that both take the rest - a clear error.
 --
--- Containers in a container: c:container { source, process, every, label,
--- w, alt } - placed in the line like a widget (on a container made on the
--- screen or in another one); no border, title or h (a load error).
+-- Containers in a container: c:container { name, source, process, every,
+-- label, w, alt } - placed in the line like a widget (on a container made
+-- on the screen or in another one); no border, title or h (a load error).
+--   name: optional; joins the full name of what is inside (Names, below)
 --   source + process -> its state, compared like a widget's value: nil
 --     hides it and all inside; a change formats every widget inside again
 --     (their colors may follow it: c.state). No source: always shown
@@ -25,6 +26,47 @@
 --   optional = true (here, on a widget, or on a priority item): its data
 --     may never come - a module that loads only sometimes; M.check (a
 --     warning at load for data no module provides) leaves it out
+--
+-- Widget definitions (client/ui/widget.lua): widget.value { ... } is a
+-- widget as a value - its data, processor, formatter and width - placed
+-- later by the container that shows it. A module keeps its widgets in
+-- files (modules/<module>/widgets/<name>.lua), each returning one; a
+-- layout file places them, in order:
+--   c:add(def, { before, after, name, y }): def after what c has. before,
+--     after: its gaps, drawn only while the widget shows something (a
+--     fixed width grows by them; "\n" a blank line; a list's go around
+--     its rows). y: the row it starts on (as a widget's y). A widget
+--     draws its own label. A widget.container def is a nested container
+--     and its children (before goes in front of its label; no after). def
+--     may be a builder, fn(c, o), that builds what it likes on c (an info
+--     pane item's lines)
+--   c:right(def, o): the same on a bar's right side
+--   c:fill(n, char): n of char (1, " ") as fixed text - a gap that
+--     always shows
+--   c:newline(): what is added next starts a new line
+--   c:priority { name } on a bar or in a nested container: a container on
+--     the line showing the first of its widgets with something (the
+--     status row's focus spot); its width is the shown one's
+--
+-- Names: a widget, priority item or container can have a name; its full
+-- name is the names of the containers it is in, then its own, joined by
+-- dots: status2.aln (a widget named aln on the container status2),
+-- info.quest (a priority item). Anything without a name adds nothing to
+-- the path. Two with the same full name: a warning; the first keeps it.
+-- A module finds a container by name - screen.containers.status2, an
+-- error naming the ones there are if the layout has none - then:
+--   c:replace(name, fn, who): its own widget in place of the one named
+--     name in c. fn(at) builds it - one widget, with the usual calls
+--     (return at:value {...}) - and returns it; the layout's widget is
+--     deleted (off its data, timers and lists) and the new one takes its
+--     place on the line, its name and the gaps the layout gave it. Its
+--     width: its own w (plus the gaps) if it set one, else the old one's
+--     - fixed either way. Any widget but a list, an append or a container
+--     can be replaced. One replacement a name: a second is refused (a
+--     warning, false). A name c doesn't have: nothing happens, and /data
+--     lists it (M.unmatched). who: the module, for messages
+-- All of this runs at load: nothing here runs per pass, per change or per
+-- redraw.
 --
 -- Widgets in a container:
 --   panel:widget { text = "..." }                  fixed text
@@ -57,8 +99,11 @@
 --     when the panel is wide enough
 --   panel:append { source, process, format }: a stream's events, each one
 --     kept (process -> nil drops it) is appended - every event counts
---   panel:priority { shown, pin }: items, the first with something wins
--- More widgets, built on these, are in client/ui/widgets/ - a pane requires the
+--   panel:priority { shown, pin }: items, the first with something wins;
+--     panel.pick is it. pick:item { name, prio, keep, optional }: an item
+--     (it takes the same calls as a panel), in prio order (lowest first;
+--     none: last, in the order added)
+-- Widget templates, built on these, are in client/ui/templates/ - a file requires the
 -- ones it uses (each adds its panel:name)
 --
 -- The refresh (once per Rune event, from the first bar's render): dirty
@@ -277,6 +322,18 @@ local Container = {}
 Container.__index = Container
 local panels, order = {}, {}
 local bar_rows, host = {}, nil
+local named = {}       -- full name -> widget, item or container (see Names)
+local replaced = {}    -- full name -> who
+
+local function register(path, c)
+  local had = named[path]
+  if had == c then return end
+  if had then
+    util.warn("[screen] two things named " .. path .. " - the first keeps the name")
+    return
+  end
+  named[path] = c
+end
 
 local function ident(v) return v end
 local function tostr(v) if v == nil then return nil end return tostring(v) end
@@ -290,8 +347,8 @@ end
 -- the line a widget goes on
 local function line_for(p, t)
   if t.x and t.x < 0 then
-    p.right = p.right or new_line()
-    return p.right
+    p.rline = p.rline or new_line()
+    return p.rline
   end
   if type(t.y) == "number" then
     local l = add_item(p, new_line())
@@ -300,6 +357,7 @@ local function line_for(p, t)
     return l
   end
   local last = p.items[#p.items]
+  if p.nl then p.nl = nil; return add_item(p, new_line()) end   -- (c:newline())
   if t.y == "next" or not last or last.kind ~= "line" then return add_item(p, new_line()) end
   return last
 end
@@ -342,6 +400,7 @@ end
 -- on the screen), and the priority item it counts toward (or nil). A
 -- nested container keeps its parent's
 local function top_of(c) return c.top or c.root or c end
+local function path_in(c, name) return (c.path or top_of(c).name) .. "." .. name end
 local function item_of(c)
   if c.kind == "box" then return c.itm end
   return c.root and c or nil
@@ -353,6 +412,7 @@ function Container:widget(t)
   local wd = { panel = top_of(self), item = item_of(self), line = line, w = t.w, slot = #line.outs + 1,
                optional = t.optional or self.optional }
   line.widgets[#line.widgets + 1] = wd
+  if t.name then register(path_in(self, t.name), wd) end
   if t.text then
     line.outs[wd.slot] = t.text
     wd.fixed = true
@@ -388,18 +448,23 @@ function Container:container(t)
   local line = self.inner or line_for(self, t)
   local src = t.source
   if type(src) == "string" then src = { src } end
-  local b = setmetatable({ kind = "box", top = top_of(self), itm = item_of(self), line = line,
+  local path = self.path or top_of(self).name
+  if t.name then path = path .. "." .. t.name end
+  local b = setmetatable({ kind = "box", path = path, top = top_of(self), itm = item_of(self), line = line,
                            slot = #line.outs + 1, label = t.label or "", iw = t.w, alt = t.alt,
                            inner = new_line(), src = src or {}, every = t.every,
                            process = src and (t.process or ident) or always,
                            optional = t.optional or self.optional }, Container)
   b.panel, b.item = b.top, b.itm
   b.inner.owner = b
-  b.last, b.shown = NONE, NONE
+  -- last starts nil, not NONE: one still waiting for its data (not live) draws
+  -- hidden even when a widget inside it changes; attach processes it when it goes live
+  b.last, b.shown = nil, NONE
   line.widgets[#line.widgets + 1] = b
   line.outs[b.slot] = ""
   b.isnil = true
   if not attach(b) then waiting[#waiting + 1] = b end
+  if t.name then register(path, b) end
   return b
 end
 
@@ -414,6 +479,7 @@ function Container:list(t)
                process = t.records or ident, every = t.every, max = t.max,
                rowproc = t.process or ident, format = t.format, order = t.order,
                cw = t.w, gap = t.gap or "  ", rows = {}, list = {}, dat = {}, out = nil,
+               before = t.before, after = t.after,
                optional = t.optional or self.optional }
   wd.line = wd
   add_item(self, wd)
@@ -443,25 +509,108 @@ end
 -- with the name of the item on the panel (nil: none). An item takes the
 -- same widget calls as a panel
 function Container:priority(t)
-  if self.kind == "box" then error("[screen] a priority goes on a container on the screen, not a nested one", 2) end
   t = t or {}
+  -- on a bar or in a nested container: a container on the line that shows
+  -- the first of its widgets with something (redraw_line)
+  if self.kind == "box" or self.bar then
+    local b = self:container { name = t.name, optional = t.optional, x = t.x, y = t.y }
+    b.inner.first = true
+    return b
+  end
   local P = { kind = "priority", panel = self, list = {}, pin = t.pin, shown = nil }
   if t.shown then
     P.pub = view.provides("screen." .. t.shown, "what a priority panel shows", {
       [t.shown] = { "text", "the name of the item shown; nil: none" } })
     P.shown_name = t.shown
   end
+  -- An item, put in prio order (lowest first; none: last); equal ones in
+  -- the order added
   function P:item(o)
-    local it = setmetatable({ items = {}, root = self.panel, name = o.name or tostring(#self.list + 1),
+    local path = self.panel.path
+    if o.name then
+      path = path .. "." .. o.name
+      if named[path] then error("[screen] two items named " .. path, 2) end
+    end
+    local it = setmetatable({ items = {}, root = self.panel, name = o.name or tostring(#self.list + 1), path = path,
                               prio = o.prio, keep = o.keep, have = 0, dirtyw = {}, optional = o.optional }, Container)
-    self.list[#self.list + 1] = it
+    local list, p = self.list, o.prio or math.huge
+    local at = #list + 1
+    for k = 1, #list do
+      if (list[k].prio or math.huge) > p then at = k; break end
+    end
+    table.insert(list, at, it)
+    if o.name then register(path, it) end
     return it
   end
   -- a pin changed: drawn again at the next refresh
   function P:refresh() queue_panel(self.panel); request() end
   add_item(self, P)
+  self.pick = P
   return P
 end
+
+-- Placing widget definitions (client/ui/widget.lua) ----------------------
+
+-- a replacement given the gaps the layout gave the widget it replaces
+-- (wrapped again even if it has its own); a fixed width grows by them
+local function regap(wd, gap)
+  local b, a = gap[1], gap[2]
+  wd.gap = gap
+  local f = wd.format
+  wd.format = function(...)
+    local s = f(...)
+    if s == nil or s == "" then return s end
+    return b .. s .. a
+  end
+  if type(wd.w) == "number" then wd.w = wd.w + width(b) + width(a) end
+end
+
+-- c:add(def, { before, after, name, x }): a definition placed, after what
+-- c has. before / after: its gaps, drawn only while it shows something (a
+-- nested container takes before only, in front of its label)
+-- (a builder function: def(c, o) builds what it likes on c)
+function Container:add(def, o)
+  if type(o) ~= "table" then o = {} end   -- (Lua 5.4's require returns a second value)
+  if type(def) == "function" then return def(self, o) end
+  if type(def) ~= "table" or not def.kind then error("[screen] add: not a widget definition", 2) end
+  local t = {}
+  for k, v in pairs(def.t) do t[k] = v end
+  t.name, t.x = o.name, o.x or t.x
+  if o.y ~= nil then t.y = o.y end
+  if o.before ~= nil then t.before = o.before end
+  if o.after ~= nil then t.after = o.after end
+  if def.kind == "container" then
+    local children = t.children or {}
+    t.children = nil
+    if t.after then error("[screen] add: a nested container takes before, not after", 2) end
+    if t.before then t.label = t.before .. (t.label or ""); t.before = nil end
+    local b = self:container(t)
+    for _, c in ipairs(children) do b:add(c) end
+    return b
+  end
+  local make = self[def.kind]
+  if type(make) ~= "function" then
+    error("[screen] add: no widget template " .. tostring(def.kind) .. " - require client/ui/templates/" .. tostring(def.kind), 2)
+  end
+  if def.kind == "widget" and t.text and (t.before or t.after) then   -- fixed text: its gaps joined once
+    t.text = (t.before or "") .. t.text .. (t.after or ""); t.before, t.after = nil, nil
+  end
+  local wd = make(self, t)
+  return wd
+end
+-- c:right(def, o): placed on a bar's right side, after what's there
+function Container:right(def, o)
+  local p = {}
+  if type(o) == "table" then for k, v in pairs(o) do p[k] = v end end
+  p.x = -1
+  return self:add(def, p)
+end
+-- c:fill(n, char): n of char (1, " ") as fixed text
+function Container:fill(n, char)
+  return self:widget { text = rep(char or " ", n or 1) }
+end
+-- c:newline(): what is added next starts a new line (line_for)
+function Container:newline() self.nl = true end
 
 -- Sizes and layout ----------------------------------------------------------
 
@@ -492,6 +641,8 @@ local function make(kind, t)
                            border = sides(t.border), title = t.title, items = {} }, Container)
   if panels[p.name] then error("[screen] two panels named " .. p.name, 3) end
   panels[p.name] = p
+  p.path = p.name
+  named[p.name] = p
   order[#order + 1] = p
   return p
 end
@@ -510,17 +661,20 @@ M.containers = setmetatable({}, { __index = function(_, name)
 end })
 
 -- screen.add_widget(name, fn): fn(panel, t) becomes panel:name(t) on every
--- panel (and priority item) - a widget of client/ui/widgets/, registered when its
+-- panel (and priority item) - a template of client/ui/templates/, registered when its
 -- file is required. A name taken already (a widget, or one of the
 -- engine's own: widget, list, append, priority) is an error
 -- before / after (above): the widget's format wrapped, so they show only
--- with something to show. A widget registered below builds on
--- panel:widget, so its wrapping is done once, on what it returns
+-- with something to show; a fixed width grows by them. A widget
+-- registered below builds on panel:widget, so its wrapping is done once,
+-- on what it returns (a template may join them itself: wrapped = true)
 around = function(wd, t)
   local b, a = t and t.before, t and t.after
   if not (b or a) or wd.fixed or wd.wrapped then return end
   wd.wrapped = true
   b, a = b or "", a or ""
+  wd.gap = { b, a }
+  if type(wd.w) == "number" then wd.w = wd.w + width(b) + width(a) end
   local f = wd.format
   wd.format = function(...)
     local s = f(...)
@@ -535,6 +689,7 @@ function M.add_widget(name, fn)
   local function made(panel, t)
     local wd = fn(panel, t)
     if t and t.optional and type(wd) == "table" then wd.optional = true end
+    if t and t.name and type(wd) == "table" then register(path_in(panel, t.name), wd) end
     if type(wd) == "table" and wd.format then around(wd, t) end
     return wd
   end
@@ -558,6 +713,92 @@ function M.check()
         if not view.data(n) and not seen[k] then seen[k] = true; out[#out + 1] = k end
       end
     end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Replacements (see Names in the header) ----------------------------------
+
+local function drop(list, x)
+  for k = #list, 1, -1 do if list[k] == x then table.remove(list, k) end end
+end
+
+-- A widget taken out of everything that would process it: its data
+-- watches, timers, the polled and waiting lists, the queue of changed ones,
+-- its item's count
+local function remove_widget(wd)
+  for _, n in ipairs(wd.src or {}) do
+    local ws = watch[n]
+    if ws then drop(ws, wd) end
+  end
+  drop(timed, wd); drop(polled, wd); drop(waiting, wd)
+  if wd.pend then
+    for k = 1, np do
+      if pend[k] == wd then table.remove(pend, k); np = np - 1; break end
+    end
+    wd.pend = false
+  end
+  if wd.item and wd.last ~= nil then setlast(wd, nil) end
+end
+
+-- c:replace(name, fn, who): true, or false (refused)
+function Container:replace(name, fn, who)
+  local path = path_in(self, name)
+  who = who or "a module"
+  if replaced[path] then
+    util.warn("[screen] " .. who .. " can't replace " .. path .. " - " .. replaced[path] .. " has replaced it")
+    return false
+  end
+  replaced[path] = who
+  local old = named[path]
+  if not old then return true end   -- (/data lists it)
+  local line = old.line
+  if old.kind or not line or not line.widgets then
+    util.warn("[screen] " .. who .. " can't replace " .. path .. ": only a widget can be, not a list, append or container")
+    return false
+  end
+  local at
+  for k, w in ipairs(line.widgets) do if w == old then at = k; break end end
+  -- built where the old one is: its line, panel and item (a stand-in
+  -- container whose widgets go on that line)
+  local n0 = #line.widgets
+  local here = setmetatable({ kind = "box", inner = line, top = old.panel, itm = old.item,
+                              path = path:match("^(.*)%.[^.]+$"), optional = old.optional }, Container)
+  local ok, nw = pcall(fn, here)
+  local made = #line.widgets - n0
+  if not ok or made ~= 1 or line.widgets[#line.widgets] ~= nw then
+    for _ = 1, made do   -- (whatever it built, taken out again)
+      local w = table.remove(line.widgets)
+      line.outs[#line.outs] = nil
+      remove_widget(w)
+    end
+    util.warn("[screen] " .. who .. "'s replacement of " .. path .. " failed: "
+      .. (not ok and tostring(nw) or "it must build and return exactly one widget"))
+    replaced[path] = nil
+    return false
+  end
+  -- the new one into the old one's place; the old one gone
+  table.remove(line.widgets)
+  local out = table.remove(line.outs)   -- (fixed text: its text)
+  remove_widget(old)
+  line.widgets[at] = nw
+  line.outs[at] = nw.fixed and out or ""
+  nw.slot = at
+  if old.gap then regap(nw, old.gap) end   -- (the layout's gaps; their width added to nw's own)
+  if nw.w == nil then nw.w = old.w end
+  named[path] = nw
+  line.dirty, line.text, line.hidden = true, nil, false
+  queue_panel(nw.panel)
+  request()
+  return true
+end
+
+-- The replacements of names the layout doesn't have: { "status2.aln (align)", ... }
+function M.unmatched()
+  local out = {}
+  for path, who in pairs(replaced) do
+    if not named[path] then out[#out + 1] = path .. " (" .. who .. ")" end
   end
   table.sort(out)
   return out
@@ -745,7 +986,7 @@ function M.apply()
     end
   end
   for _, p in ipairs(order) do
-    if #p.items > 0 or p.right then p.queued = true; nq = nq + 1; queue[nq] = p end
+    if #p.items > 0 or p.rline then p.queued = true; nq = nq + 1; queue[nq] = p end
   end
   request()
 end
@@ -817,7 +1058,14 @@ local function redraw_line(line, now, cols, rows)
     end
     if wn then col = col + wn elseif cols then col = col + width(outs[k]) end
   end
-  if any or line.text == nil and not line.hidden then
+  if line.first then   -- a priority on a line: the first widget with something
+    if any or line.text == nil then
+      local s
+      for k = 1, #ws do if not ws[k].isnil then s = outs[k]; break end end
+      line.hidden = s == nil
+      line.text = s or ""
+    end
+  elseif any or line.text == nil and not line.hidden then
     local hidden = true
     for k = 1, #ws do if ws[k].fixed or not ws[k].isnil then hidden = false; break end end
     line.hidden = hidden
@@ -827,8 +1075,6 @@ local function redraw_line(line, now, cols, rows)
   return any
 end
 
--- a list's rows: processed one by one (only a changed one formatted), in
--- order, in columns; nil when there's no list
 -- a list's rows: processed one by one (only a changed one formatted), in
 -- order; true when anything changed. process(rec, now)
 local function list_rows(wd, now)
@@ -870,6 +1116,8 @@ end
 -- its text, in columns; nil when there's no list. A timed list's rows are
 -- compared at the second (fresh: done, and changed)
 local function list_text(wd, room, cols, now)
+  if not wd.live then return nil end   -- its data not provided yet: nothing, no room
+  if room and wd.before then room = room - nrows(wd.before) + 1 end   -- (a gap's rows taken off)
   if wd.fcols ~= cols then   -- a row's text may follow the width
     wd.fcols, wd.dirty, wd.fresh = cols, true, false
     for _, r in pairs(wd.rows) do r.last = NONE end
@@ -910,7 +1158,9 @@ local function list_text(wd, room, cols, now)
     end
     lines[l] = concat(parts, gap)
   end
-  wd.out = concat(lines, "\n")
+  local s = concat(lines, "\n")
+  if wd.before or wd.after then s = (wd.before or "") .. s .. (wd.after or "") end   -- (its gaps: only with rows)
+  wd.out = s
   return wd.out
 end
 
@@ -1076,9 +1326,9 @@ function M.pass()
     if p.bar then
       local items = p.items
       local a = items[1] and redraw_line(items[1], now)
-      local b = p.right and redraw_line(p.right, now)
+      local b = p.rline and redraw_line(p.rline, now)
       if a or b or not bar_rows[p.name] then
-        bar_rows[p.name] = { left = items[1] and items[1].text or "", right = p.right and p.right.text or "" }
+        bar_rows[p.name] = { left = items[1] and items[1].text or "", right = p.rline and p.rline.text or "" }
       end
     elseif p.append_only then
       redraw_append(p, now)

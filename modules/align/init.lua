@@ -14,7 +14,9 @@
 -- The commands are your character's, its align section
 -- (modules/core/player/init.lua): align = { good = "gok good", evil = "gok evil" }
 -- - read at each send. A lock that needs one not set is refused.
--- Off at every load. The ALN label on status row 2 is green while locked.
+-- Off at every load. While loaded its own ALN widget replaces the layout's
+-- on status row 2 (display.lua beside it): a 2-column lock slot, 🔒 while
+-- locked, then the number - in the layout's 13 columns, so nothing moves.
 -- Your own action turns it on, and gok gives no combat advantage - so
 -- not botting.
 -- Cost: one compare per char.status while unlocked; no triggers.
@@ -35,6 +37,8 @@ local A = view.provides("aard.align", "the alignment lock (aln)", {
   ["aln.on"] = { "boolean", "aln has your alignment locked" },
 })
 A.set("aln.on", false)
+
+require("modules.align.display")   -- ALN with the lock (after aln.on is declared)
 
 -- The way your alignment needs to move ("good", "evil"), or nil
 local function want(a)
@@ -93,6 +97,6 @@ end)
 
 -- Help (client/help.lua): /help
 local help = require("client.help")
-help.add("aln", "aln <good|evil|neutral|u>", "lock your alignment in a range, using your character's align = { good, evil } (private/playerdata/characters/<name>/character.lua) to hold it (aln u unlocks); the ALN label is green while locked")
+help.add("aln", "aln <good|evil|neutral|u>", "lock your alignment in a range, using your character's align = { good, evil } (private/playerdata/characters/<name>/character.lua) to hold it (aln u unlocks); a lock before the ALN number while locked")
 
 return {}

@@ -47,13 +47,16 @@ A command that mustn't go out mid-fight waits with `game.defer(key, fn)`
 client/            util  debug  help  profile, and the client's tools,
                    a folder each, always loaded: alerts  log  act  alias
                    copy  alarm  infomsg  history (slash commands)
-client/ui/             colors  theme  view  screen  pin  process  format (the generic ones)
-client/ui/widgets/     value  tenths  timer  countdown  text  indicator  banner  block  barchart
+client/ui/             colors  theme  view  screen  widget  pin  process  format (the generic ones)
+client/ui/templates/   value  tenths  timer  countdown  text  indicator  banner  block  barchart
 modules/core/   always loaded: game  player  tags  areas (the areas' data and
                 lookups, and the zone loader)  invmon (what you wear)  inventory
-                (counting a container's items)
+                (counting a container's items); game/widgets/: TCK  HP  MN  MV
+                ALN  LVL  TNL, your state, the enemy
 modules/<name>/ loaded from your list (private/playerdata/modules.lua): init.lua, +
-                process.lua and format.lua for one that shows something:
+                widgets/ (one file a widget), process.lua and format.lua for
+                one that shows something, display.lua for one that replaces
+                a field the layout has (align):
                 group  login  spellup
                 comms  charinfo  align  pnotes
                 map  travel  minimap  arrows  moons  repop
@@ -81,18 +84,28 @@ Organized by module, in these kinds:
 
 - **Libraries** (`client/`, `client/ui/`, `client/ui/process.lua`, `client/ui/format.lua`):
   game-agnostic code the rest builds on - the framework. They require nothing
-  in `modules/` or `display/`. The widgets in `client/ui/widgets/` are all
+  in `modules/` or `display/`. The widget templates in `client/ui/templates/` are all
   generic: nothing in them knows Aardwolf.
 - **Modules** (`modules/`): anything that does something in the game or knows
   Aardwolf, even when many others require it (`game`, `tags`, `map`). A
   module requires the libraries and the modules it uses; requires never go in
-  a circle. Modules publish raw facts (`client/ui/view.lua`) and know no container.
+  a circle. Modules publish raw facts (`client/ui/view.lua`) and know no container,
+  except through their `display.lua`, which replaces a named widget ("How
+  the screen is redrawn").
+- **Widgets** (`modules/<module>/widgets/<name>.lua`): one widget a file,
+  returned as a value (`widget.value { ... }`): its data, processor,
+  formatter and fixed width, never where it goes. A module's `widgets/` is
+  what it offers the display: anything may build its own widget on the
+  data, but these are ready to place. A layout picks them up with `add`;
+  one no layout requires is never loaded, so core has them too
+  (`modules/core/game/widgets/`: HP, TCK, the enemy ...) and still runs
+  no display code.
 - **Processors and formatters** (`modules/<module>/process.lua`, `modules/<module>/format.lua`):
   what one module's data becomes on the screen - the value a widget compares
   (rounded to what's shown, several facts packed into one number where a row
   shows several) and the text it shows. One file per module, not per
   container, so a widget moved to another container takes its processor along.
-- **The layout** (`display/`): placement only - which generic widget shows
+- **The layout** (`display/`): placement only - which widget shows
   which data, with which processor and formatter, and the display's own
   settings (widths, labels, colors, a chart's buckets). `screen.lua` places the
   containers; one file per container fills it. For another MUD, the same
@@ -222,14 +235,17 @@ walk stalls.
 - **The status rows** (`display/status.lua`) are two native Rune bars, `status1`
   and `status2`, which Rune polls every 250 ms. Row 1 is timers and running measures
   (clocks, countdowns, DPS, PUP), row 2 is you (your stats, then the enemy). A row-1 segment
-  with nothing running shows a gray `--`, padded to its usual width. Each segment is a generic
-  widget on data a module publishes, so the modules know nothing of the rows. DPS and PUP are
-  nested containers: their state (live, last, none) picks the colors of the widgets inside.
+  with nothing running shows a gray `--`, padded to its usual width. Each segment is a widget
+  file in its module (`modules/<module>/widgets/`); `status.lua` only places them, in order,
+  with the gaps between them. Every field has a fixed width, so nothing moves during play
+  (LVL alone goes, at level 201). DPS and PUP are nested containers: their state (live, last, none) picks the colors of the
+  widgets inside. Row 2 ends in the focus spot, a priority on the row: the enemy in a fight,
+  else the target while one is set, else your state.
 - **The info pane** (`display/info.lua`) is a priority container: the first item with
   something to show wins - Black Claw Crag's grid, alerts, infomsg, quest, campaign, charinfo.
-  Each item is widgets on a module's data. `infopane` (`client/ui/pin.lua`, for any priority
-  container) lists the items and pins one. `alerts.alert(level, secs, title, text)`
-  (`client/alerts/init.lua`) flashes it; an alert counts down only while it's shown
+  Each item is a builder in its module's `widgets/`, listed by `info.lua` in order.
+  `/infopane` (`client/ui/pin.lua`, for any priority container) lists the items and pins one.
+  `alerts.alert(level, secs, title, text)` (`client/alerts/init.lua`) flashes it; an alert counts down only while it's shown
   (`info.shown`, published by the container).
 
 **The target.** `modules/target/init.lua` holds the one mob you're after: area,
@@ -293,11 +309,26 @@ The display engine is `client/ui/screen.lua`; its header documents every call.
 **Containers and widgets.** `screen:container { name, x, y, w, h, border,
 title }` is a rectangle that becomes a Rune pane (a one-row one, a bar).
 Widgets go in it: `c:widget { source, process, format, every, w, x, y }`,
-and the generic widgets in `client/ui/widgets/` built on it (`c:value`, `c:tenths`,
-`c:barchart` ...). Beside them: `c:list` (a row per record, each compared on
+and the widget templates in `client/ui/templates/` built on it (`c:value`, `c:tenths`,
+`c:barchart` ...). A widget can also be a value, `widget.value { ... }`
+(`client/ui/widget.lua`), kept in a module's `widgets/` file and placed by a
+layout: `c:add(def, { before, after, name })` (its gaps, shown with the
+widget), `c:right(def)`, `c:fill(n, char)` (a gap that always shows),
+`c:newline()`. A widget draws its own label. Beside them: `c:list` (a row per record, each compared on
 its own), `c:append` (a stream, each event added), `c:priority` (items, the
-first with something wins) and `c:container` (nested: one entry in its
+first with something wins; on a status row, its widgets) and `c:container` (nested: one entry in its
 parent's line, whose state picks its children's colors).
+
+**Names and replacements.** A widget, priority item or container can have
+a `name`; its full name is the names of the containers it's in, then its
+own, joined by dots (`status2.aln`, `info.quest`). A module's `display.lua`
+finds a container by name (`screen.containers.status2`, an error if the
+layout has none) and puts its own widget in place of a named one
+(`status2:replace("aln", fn)`: `fn` builds one widget; the layout's is
+deleted and the new one takes its place and label, its width its own or
+the old one's). One replacement a name; one on a name the container
+doesn't have does nothing and `/data` lists it. It runs once, at load:
+nothing per pass, per data change or per redraw.
 
 **A widget.** `source` (data names) -> `process(v..., now)`, which returns
 one value -> compared with `~=` to the last; only a change marks the widget
@@ -322,9 +353,9 @@ on the bar poll - never a Rune timer of its own. A timed processor may
 return a second value, the seconds until its value can change (`math.huge`:
 only its data changes it); the widget isn't looked at again until then.
 
-**Adding to it.** A generic widget is a file in `client/ui/widgets/` that registers
-itself (`screen.add_widget(name, fn)` -> `c:name {...}`); a layout file
-requires each widget it uses. A processor or formatter is a plain function:
+**Adding to it.** A widget template is a file in `client/ui/templates/` that
+registers itself (`screen.add_widget(name, fn)` -> `c:name {...}`); a file
+that uses one requires it. A processor or formatter is a plain function:
 generic ones in `client/ui/process.lua` / `client/ui/format.lua`, one module's in
 `modules/<module>/process.lua` / `modules/<module>/format.lua`. Nothing game-specific goes in
 a widget; settings for how it shows (a chart's buckets, a list's order and

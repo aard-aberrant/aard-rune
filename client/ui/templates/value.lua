@@ -1,5 +1,5 @@
 -- panel:value { source, process, every, label, label_color, whole, show, w,
---               color, styles, missing, zero, x, y }
+--               color, styles, missing, zero, before, after, x, y }
 -- A label and a value: "TNL 1234".
 --   process(v..., now): the value from the data (default: the first
 --     source's), rounded to what's shown; nil: not known. It may return a
@@ -16,6 +16,7 @@
 --     label too; whole(v) -> true: the same, for that value only
 --   missing: the whole text while the value is nil (default: nothing);
 --     zero: the whole text while it's 0 (default: shown as any value)
+--   before, after: gaps (the layout's), drawn only while it shows something
 local screen = require("client.ui.screen")
 local theme = require("client.ui.theme")
 local F = require("client.ui.format")
@@ -37,6 +38,10 @@ end
 
 return screen.add_widget("value", function(panel, t)
   local label, show, w, color, missing, zero, whole = t.label or "", t.show or num, t.w, t.color, t.missing, t.zero, t.whole
+  -- the gaps (before, after) joined here, not by a wrapper: no extra call per change
+  local b, a = t.before or "", t.after or ""
+  local function gapped(s) if s == nil or s == "" then return s end return b .. s .. a end
+  missing, zero = gapped(missing), gapped(zero)
   if t.label_color then label = paint(t.label_color, label) end
   local pick = type(color) == "function" and color or function() return color or theme.value end
   if t.styles then
@@ -49,14 +54,16 @@ return screen.add_widget("value", function(panel, t)
       return base(v)
     end
   end
-  return panel:widget { source = t.source, process = t.process, every = t.every, x = t.x, y = t.y,
+  local wd = panel:widget { source = t.source, process = t.process, every = t.every, x = t.x, y = t.y,
     format = function(v)
       if v == nil then return missing end
       if v == 0 and zero then return zero end
       local s = show(v)
       if w then s = pad(s, w) end
       local c = pick(v)
-      if whole and (whole == true or whole(v)) then s = label .. s; return c and paint(c, s) or s end
-      return label .. (c and paint(c, s) or s)
+      if whole and (whole == true or whole(v)) then s = label .. s; return b .. (c and paint(c, s) or s) .. a end
+      return b .. label .. (c and paint(c, s) or s) .. a
     end }
+  if t.before or t.after then wd.wrapped, wd.gap = true, { b, a } end   -- (done: screen.lua's around skips it)
+  return wd
 end)

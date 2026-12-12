@@ -9,7 +9,8 @@ requires a module. Always loaded by `init.lua`.
   their own commands and debug topics here.
 - `profile.lua`: `/profile`, timing a run or the startup.
 - `ui/`: the display framework. `view.lua` holds the data modules publish,
-  `screen.lua` draws it, `widgets/` are the generic widgets, `process.lua`
+  `screen.lua` draws it, `templates/` are the widget templates (value,
+  countdown ...), `widget.lua` makes a widget from one, `process.lua`
   and `format.lua` the generic processors and formatters, `colors.lua` the
   palette.
 - The tools, one folder each, all slash commands: `alerts`, `log` (`/log`),

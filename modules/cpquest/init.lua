@@ -3,8 +3,8 @@
 -- area, then on a second go its room; the info pane shows it.
 --   quest.lua     GMCP comm.quest: qx, qc, the quest lines, QST
 --   campaign.lua  the cp check reply: cn, its kills
---   process.lua / format.lua   both one's display pieces (display/info.lua,
---                 display/status.lua)
+--   widgets/      QST (status row 1), quest and campaign (info pane items)
+--   process.lua / format.lua   both one's display pieces (widgets/)
 
 require("modules.cpquest.quest")
 require("modules.cpquest.campaign")

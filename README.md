@@ -75,7 +75,7 @@ game's own tags wherever it can, and through its text only where those can't tel
 
 - **group**: your group, two columns.
 - **info**: one thing at a time, by priority: an alert, the quest, the
-  campaign, your gold, points and stats (charinfo). `infopane` lists and pins them; `/infomsg` puts your
+  campaign, your gold, points and stats (charinfo). `/infopane` lists and pins them; `/infomsg` puts your
   own text there.
 - **minimap**: the game's own map for your room; RUNNING during a run.
 - **affects**: your tracked affects, recoveries, what runs out next.
@@ -83,11 +83,12 @@ game's own tags wherever it can, and through its text only where those can't tel
 - **status row 1**: timers and running measures: TCK (the tick), QST, POP
   (repop), 3MN (moons), DPS, PUP, 2XP/2QP, and REC while `/log` is on.
 - **status row 2**: you: HP, MN, MV, alignment, level, TNL, autocast, then
-  the enemy's health and name in a fight, else your state.
+  the enemy's health and name in a fight, else the target while one is
+  set, else your state.
 
 The layout is in `display/`: `screen.lua` places the containers, and
-one file per container (`status.lua`, `info.lua` ...) says what it shows -
-generic widgets on the modules' data.
+one file per container (`status.lua`, `info.lua` ...) says what it shows,
+in order; the widgets are files in their modules (`widgets/`).
 
 ## Commands
 
@@ -142,14 +143,15 @@ client/            the framework's shared code: util (with the hidden
                    tagged-reply reader), help, debug, /profile, and the
                    client's tools
 client/ui/         the display framework: colors, theme, the data (view), the
-                   display engine (screen), the generic widgets (widgets/),
+                   display engine (screen), the widget templates (templates/),
                    and the generic processors and formatters (process, format)
 modules/           everything that does something in the game, a folder each:
                    GMCP state, tags, the map and travel, targets, quest,
                    campaign, fights, gear, hosting ... In each, init.lua is
-                   the module; process.lua (its data to what a widget
-                   compares) and format.lua (that value to the text shown)
-                   when it shows something
+                   the module; widgets/ (a file a widget), process.lua (its
+                   data to what a widget compares) and format.lua (that
+                   value to the text shown) when it shows something;
+                   display.lua when it replaces a field the layout has
 modules/core/      always loaded: game (GMCP state, holding things for the end
                    of a fight), player (your data), tags, areas (the game's
                    areas, and loading their scripts), invmon (what you wear),

@@ -266,6 +266,11 @@ if rune and rune.command then
     if #unknown > 0 then
       util.warn("[data] layout names no loaded module provides - a module not in private/playerdata/modules.lua, or a typo: " .. table.concat(unknown, ", "))
     end
+    -- and any module's replacement of a name the layout doesn't have
+    local stray = ok and screen.unmatched and screen.unmatched() or {}
+    if #stray > 0 then
+      util.warn("[data] replacements of names the layout doesn't have - a layout of your own without them, or a typo: " .. table.concat(stray, ", "))
+    end
     if #out == 0 then util.warn("[data] nothing matches \"" .. word .. "\"."); return end
     for _, l in ipairs(out) do rune.echo(l) end
   end, "the data modules publish, for layouts (display/): /data [word] - names, shapes, descriptions; an exact name shows its value")

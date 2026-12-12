@@ -190,20 +190,10 @@ function P.counts(sub, A, now)
   return (s.sk * 1000 + s.sp - s.bad) * 1000 + s.bad
 end
 
--- true once there's anything to show (the first slist); nil before
-function P.seen(_, A) return A.seen or nil end
-
 -- The histogram's numbers: the untracked timed ones' ends, soonest first
 function P.moments(sub, A)
   if not A.seen then return nil, NEVER end
   return base(sub, A).moments
-end
-
--- 1 while any untracked timed one hasn't run out (the gap above them)
-function P.any_timers(sub, A, now)
-  local t = A.seen and summary(sub, A, now).timers[1]
-  if not t then return nil, NEVER end
-  return 1, t.e - now
 end
 
 -- The untracked timed ones not run out yet, soonest first ({ e, name });
@@ -238,12 +228,6 @@ function P.totem(sub, A, now)
   return nil, NEVER
 end
 
--- 1 while the totem line shows (the gap above it)
-function P.any_totem(sub, A, now)
-  local v, nxt = P.totem(sub, A, now)
-  return A.seen and v and 1 or nil, nxt
-end
-
 -- A recovery on a line of its own (playerdata/affects.lua's line), the i-th of
 -- the subclass's: "word\1secs" - secs left (0: ready), next change in 1 s
 -- while counting. nil (no line) when it has fewer
@@ -261,9 +245,5 @@ function P.cooldown(i)
   end
 end
 
--- 1 while any such line shows (the gap above them)
-function P.any_cooldown(sub, A)
-  return A.seen and lists(sub).lines[1] and 1 or nil, NEVER
-end
 
 return P

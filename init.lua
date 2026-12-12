@@ -8,11 +8,12 @@
 --              history) - always loaded, slash commands; nothing here
 --              requires a module
 --   client/ui/        colors, theme, view (the data), screen (the display engine),
---              widgets/ (the generic widgets), process and format (the
+--              templates/ (the widget templates), widget (a widget as a
+--              value), process and format (the
 --              generic processors and formatters) - framework
 --   display/  the screen (screen.lua: the containers' rectangles) and
 --              what each container shows (status, group, comms, info,
---              affects, minimap): generic widgets on the modules' data
+--              affects, minimap): widgets on the modules' data
 --   modules/<name>/  everything that does something in the game or knows
 --              Aardwolf, a folder each: init.lua (the module), and its
 --              process.lua / format.lua (what its data becomes on screen)
@@ -194,11 +195,11 @@ local player = require("modules.core.player")
 -- The layout: what each container shows. A widget whose data no module
 -- provides yet waits, drawing nothing and taking no room - a module not
 -- in your list, or one that loads at login (below)
-include("display.status")  -- the status bars (TCK, HP/MN/MV, the enemy ...) - before the
+include("display.status")  -- the status bars (TCK, HP/MN/MV, the focus spot ...) - before the
                                 -- group pane: its first bar runs the engine's pass (no extra bar)
 include("display.group")    -- the group pane
 include("display.comms")    -- the comms pane: channels, tells, remote socials
-include("display.info")     -- the info pane: bcc, alerts, infomsg, quest, campaign, charinfo; infopane
+include("display.info")     -- the info pane: bcc, alerts, infomsg, quest, campaign, charinfo; /infopane
 include("display.affects")  -- the affects pane, saf, affectsreset
 include("display.minimap")  -- the minimap pane
 

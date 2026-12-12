@@ -1,14 +1,21 @@
 # Showing new data on the screen
 
 How to get a new piece of information from the game onto the screen. There
-are two halves, and they never mix:
+are three parts, each in its own place:
 
 - a **module** (`modules/`) finds the fact and *publishes* it under a name;
-- the **layout** (`display/`) places a *widget* that shows that name.
+- a **widget**, a file in the module's `widgets/` folder, says how that
+  name looks: its data, its label, its width, its colors. It never says
+  where it goes. A module's `widgets/` is what it offers the display:
+  anything may build its own widget on the data, but these are ready to
+  place;
+- the **layout** (`display/`) places widgets in containers, in order, with
+  the gaps between them.
 
-The module never says how the fact looks, and the widget knows nothing
-about the game. Between them sit an optional **processor** (the data → the
-value the widget compares) and **formatter** (that value → the text shown).
+The module never says how the fact looks, and the widget templates
+(`client/ui/templates/`) know nothing about the game. Between the data and
+the text sit an optional **processor** (the data → the value the widget
+compares) and **formatter** (that value → the text shown).
 
 The worked example below counts the rooms you've entered this session and
 shows the count on status row 2 as `STP 12`. It uses `room.num`, which
@@ -58,40 +65,63 @@ return {}
   as here). ARCHITECTURE.md's "Where information comes from" and "Triggers
   and their cost" cover which to use.
 
-## 2. Show it (the layout)
+## 2. Show it (a widget and the layout)
 
-Add `"steps"` to the list in `private/playerdata/modules.lua`, then in
-`display/status.lua`, in the row 2 part:
+Add `"steps"` to the list in `private/playerdata/modules.lua`. The widget,
+`modules/steps/widgets/stp.lua`:
 
 ```lua
--- STP: rooms entered this session (modules/steps/init.lua)
-row2:value { source = "steps.n", label = "STP ", before = " ", show = F.commas }
+-- STP (require("modules.steps.widgets.stp")): "STP 12", rooms entered
+-- this session in 5 columns
+local widget = require("client.ui.widget")
+require("client.ui.templates.value")
+local F = require("client.ui.format")
+
+return widget.value { source = "steps.n", label = "STP ", w = 5, show = F.commas }
 ```
 
-The layout doesn't require the module: without `steps` in your list, the
-widget and its gap aren't there.
+Then in `display/status.lua`, in the row 2 part, where it should go:
+
+```lua
+row2:add(require("modules.steps.widgets.stp"), { before = " " })
+```
 
 `/reload`, walk a few rooms: `STP 3`; after 1203 rooms, `STP 1,203`.
 
-- The layout file requires the module it shows, so the module loads
-  whenever its widget does. (A module used without a widget is listed in
-  `init.lua` instead.)
+- `widget.value { ... }` is a widget as a value (`client/ui/widget.lua`):
+  any template below, by name, with the options it takes. The file
+  requires the template it uses.
+- The widget draws its own label, so it can style it (HP's turns yellow
+  when low).
+- `c:add(widget, { before, after, name })` places it after what the
+  container has. `before` and `after` are its gaps, drawn only while the
+  widget shows something, so a widget that shows nothing leaves no gap.
+  In a pane, `before = "\n"` is a blank line above a section that shows
+  only with it (the affects pane's sections).
+- `c:fill(n, char)` is a gap that always shows, n characters (default 1,
+  a space);
+  `c:right(widget)` places one on a bar's right side; `c:newline()` starts
+  a new line in a pane.
 - `source` is the data name. A list of names gives the processor all of
   them: `source = { "quest.on", "quest.ends" }`. `/data` lists every name
   the modules publish, with its shape and description; `/data <word>`
   narrows it (`/data quest`), and an exact name shows its value now.
 - A widget whose data no loaded module provides draws nothing and takes no
-  room: a module not in your modules.lua leaves no trace. Give a module's
-  widget its gap with `before = " "` (or `after`), not a separate `text`
-  widget, so the gap goes with it. `/data` lists, at the top, the names a
-  layout uses that no loaded module provides: a module not listed, or a typo.
+  room, its gaps with it: a module not in your modules.lua leaves no
+  trace. `/data` lists, at the top, the names a layout uses that no loaded
+  module provides: a module not listed, or a typo.
+- **Widths on the status rows are fixed**, so nothing moves during play:
+  give the widget a `w` that fits its widest value. A field that may show
+  nothing for a while shows blanks as wide instead. The one exception is
+  LVL, which goes at level 201: that happens once in a character's life,
+  and every moment after gets the space back.
 - `F` is `client/ui/format.lua` (`num`, `commas`, `short`, `clock` ...), and
-  `P` is `client/ui/process.lua`, both already loaded at the top of the file.
+  `P` is `client/ui/process.lua`.
 
-### The generic widgets
+### The widget templates
 
-Each is a file in `client/ui/widgets/` with its options in its header. A layout
-file requires each one it uses (`require("client.ui.widgets.value")`).
+Each is a file in `client/ui/templates/` with its options in its header. A
+widget file requires the one it uses (`require("client.ui.templates.value")`).
 
 | Widget | Shows | Example |
 |---|---|---|
@@ -108,8 +138,11 @@ file requires each one it uses (`require("client.ui.widgets.value")`).
 
 Beside them, the containers' own kinds (`client/ui/screen.lua`'s header):
 `c:list` (a row per record: the group's members), `c:append` (a stream:
-chat lines), `c:priority` (one item at a time: the info pane) and
-`c:container` (a nested group whose state colors what's inside: DPS, PUP).
+chat lines), `c:priority` (one item at a time: the info pane; on a status
+row, the first widget with something: the focus spot) and a nested
+container, `widget.container { ..., children = { ... } }`, whose state
+colors what's inside (DPS, PUP). Any of them, and any widget, can have a
+`name`, which a module uses to find it (section 5).
 
 ## 3. A processor and a formatter of your own
 
@@ -142,11 +175,11 @@ function M.hundreds(h) return h == 0 and "<100" or (h .. "00+") end
 return M
 ```
 
-And in the layout:
+And in the widget:
 
 ```lua
 local PS, FS = require("modules.steps.process"), require("modules.steps.format")
-row2:value { source = "steps.n", label = " STP ", process = PS.hundreds, show = FS.hundreds }
+return widget.value { source = "steps.n", w = 5, process = PS.hundreds, show = FS.hundreds }
 ```
 
 - **A processor** gets the sources' values (and `now`, the time) and
@@ -177,13 +210,90 @@ screen:container { name = "steps", x = 0, y = 0, w = 20, h = 3, border = "bottom
 (the other containers' rectangles must change to make room; a gap or an
 overlap is an error at load, naming the containers), then a
 `display/steps.lua` that fills it (`local p = screen.containers.steps`,
-widgets on `p`) and a `require("display.steps")` line in `init.lua`.
+then `p:add(...)`) and a `require("display.steps")` line in `init.lua`.
 
-## 5. Check it
+### Several widgets at once (an info pane item)
+
+An info pane item is several lines of widgets. Its file returns a
+*builder*, a function that adds them to the container it's given, and the
+layout adds it like a widget. `modules/cpquest/widgets/quest.lua`:
+
+```lua
+return function(c)
+  c:value { source = { "quest.on", "quest.killed", "quest.ends" }, every = 1,
+    process = PQ.quest_left, show = FQ.quest_left, color = FQ.quest_left_color }
+  target(c, "quest", { "area", "room", "mob" })   -- a line each
+  ...
+end
+```
+
+and `display/info.lua` adds each item with its `prio`:
+
+```lua
+pick:item { name = "quest", prio = 50 }:add(require("modules.cpquest.widgets.quest"))
+```
+
+Items are kept in `prio` order, lowest first, whoever adds them and when,
+so one added elsewhere (a layout of your own) slots in by its number; one
+with none goes last. `/infopane` lists them with their numbers. Two items
+with the same name are an error.
+
+`optional = true` on an item whose data comes only sometimes (the Black
+Claw Crag grid, only in that zone) keeps `/data` from listing its names.
+
+## 5. A module that changes a field
+
+Some fields show anyway and a module only changes them. ALN, your
+alignment, always shows; the `align` module, while loaded, adds a lock.
+The layout gives the field a name (`display/status.lua`):
+
+```lua
+row2:add(require("modules.core.game.widgets.aln"), { before = " ", name = "aln" })
+```
+
+and the module replaces it with its own, in its `display.lua` (required by
+its `init.lua`):
+
+```lua
+screen.containers.status2:replace("aln", function(at)
+  return at:widget { source = { "align", "aln.on" }, w = 12,
+    process = function(a, on) if a then return a * 2 + (on and 1 or 0) end end,
+    format = FA.aln }
+end, "align")
+```
+
+Loading the module is the only change: no layout edit, and a module left
+out of your list leaves the layout's widget. It happens once, at load;
+nothing runs per pass, per data change or per redraw.
+
+- **`screen.containers.status2`** is the container by name; a name the
+  layout doesn't have is an error that lists the ones there are, so the
+  module fails to load (a LOAD alert) rather than showing nothing.
+- **`c:replace(name, fn, who)`**: `fn(at)` builds one widget, with the usual
+  calls (`at:value {...}`, `at:widget {...}` - any widget), and returns it.
+  The layout's widget is deleted, and the new one takes its place on the
+  line, its name and its gaps. `who` names the module in messages.
+- **The name** is the widget's own within the container (`"aln"`). Inside the
+  engine, a full name is the names of the containers it's in, then its own,
+  joined by dots (`status2.aln`); `/data` and the warnings use those.
+- **Width:** the new widget's own `w` (plus the gaps) if it sets one, else
+  the layout's. Fixed either way, so nothing after it moves while it
+  runs; it may be wider than the one it replaces (align's ALN is 2 wider,
+  for the lock): that changes the row only between loads.
+- **What can be replaced:** any widget, not a list, an append or a container.
+- **One replacement a name.** A second is refused, with a warning. So is a
+  `fn` that fails or doesn't build exactly one widget; the layout's widget
+  stays.
+- **A container without the name** (a layout of your own in
+  `private/display/`): the replacement does nothing; `/data` lists it at the
+  top.
+
+## 6. Check it
 
 - `/reload`. A mistake in a layout file is an error at load that names the
-  file and line: an unknown widget is `method '<name>' (a nil value)` (its
-  `require` is missing), an unknown container lists the ones there are.
+  file and line: an unknown template is `add: no widget template <name>`
+  (the widget file doesn't require it), an unknown container lists
+  the ones there are.
 - `/profile` while it's showing, to see what it costs (ARCHITECTURE.md's
   Conventions).
 - For a change to an existing widget: compare the screen and time it on
@@ -192,8 +302,16 @@ widgets on `p`) and a `require("display.steps")` line in `init.lua`.
 ## Rules, in short
 
 - Modules publish raw facts, never text or colors.
-- Nothing game-specific goes in `client/ui/widgets/`. How a widget shows (widths,
-  labels, buckets, order) goes in its options, in the layout.
+- A widget lives in the `widgets/` folder of the module (or client tool)
+  whose data it shows, one per file, and knows its data, label and width, never where
+  it goes. Core's too (`modules/core/game/widgets/`): a widget file runs
+  only when a layout requires it, so core still runs no display code.
+- The layout files (`display/`) decide what goes where, in what order,
+  with what gaps. The only widget defined there is the
+  layout's own SCR.
+- Nothing game-specific goes in `client/ui/templates/`.
 - A processor returns one small value, rounded to what's shown.
-- Processors and formatters live in their module's folder.
-- The layout files only place widgets.
+- Processors and formatters live in the folder of the module whose data
+  they read.
+- A module that changes a field the layout has replaces it, in its
+  `display.lua`.

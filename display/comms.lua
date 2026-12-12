@@ -1,7 +1,7 @@
--- The comms pane: modules/comms/init.lua's chat lines (comms.line), each
--- appended as it comes (modules/comms/format.lua: its time first, then the line).
+-- The comms pane: the chat lines, each appended as it comes, its time
+-- first (modules/comms/widgets/lines.lua).
 require("display.screen")
-require("client.ui.screen").containers.comms:append { source = "comms.line", format = require("modules.comms.format").line }
+require("client.ui.screen").containers.comms:add(require("modules.comms.widgets.lines"))
 
 -- Scrolling the comms pane. PgUp/PgDn and Ctrl+Home/Ctrl+End scroll the
 -- main output (Rune's defaults); the same keys with Alt scroll comms, and

@@ -20,8 +20,8 @@ local function rjust(s, w) s = tostring(s); return rep(" ", w - #s) .. s end
 
 local F = {}
 
--- An empty line
-function F.blank() return "" end
+-- f, but nothing while the value is nil (a line that isn't there)
+function F.shown(f) return function(v, w) if v ~= nil then return f(v, w) end end end
 
 -- Row i (P.row): the good label with its time or state (green, yellow at
 -- 2 min, red at 1; off gray, black on red when important), and the bad
