@@ -39,7 +39,6 @@ return {
     "batch",      -- batch brew / scribe
     "defer",      -- defer: commands held for the fight's end
     "areas.blackclaw",   -- bcc find (the fight helper loads in the crag)
-    "areas.gnomalin",    -- gnom
     "areas.soh",         -- soh mob keywords
   },
   -- one character's own: modules = { ... } in playerdata/characters/<name>/character.lua;

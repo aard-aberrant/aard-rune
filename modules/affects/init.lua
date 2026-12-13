@@ -201,7 +201,10 @@ rune.trigger.exact("{recoveries affected}", function(_, ctx)
 end, { name = "affects_slist_recov", gag = true, span = { to = "^\\{/recoveries\\}$", max = 50 } })
 
 -- The tags ----------------------------------------------------------------
--- (modules/core/tags/init.lua hides them)
+-- (modules/core/tags/init.lua hides them). The spellups option is taken to
+-- cover {recon}/{recoff} and {spellheaders} too (a guess: no other option
+-- in the game's tags list fits)
+tags.enable("spellups")
 
 tags.on("affon", function(rest)
   local sn, secs = rest:match("^(%d+),(%-?%d+)$")

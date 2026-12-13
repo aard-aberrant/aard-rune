@@ -1,6 +1,6 @@
 -- The game's inline tags (tags roomnames, roomdescs, exits, roomchars,
--- spellups, where, and config invmon). The tags stay on in the game, since
--- features read them; this file keeps them out of sight. A raw room block,
+-- spellups, where, and invmon). Features read them, and each turns its own
+-- on at login (tags.enable, below); this file keeps them out of sight. A raw room block,
 -- from a log:
 --   {rname}Hall of Champions (G)      tag, then text: the tag is cut out
 --   {rdesc}                           a tag alone: the line is hidden
@@ -212,5 +212,30 @@ rune.trigger.regex("^\\{(/?[a-z]+(?: [a-z]+)?)\\}(.*)$", function(m, ctx)
   end
   return line
 end, { name = "tags_lines", priority = 10 })
+
+-- The game's tag options a module reads, turned on at each login and
+-- /reload (after the fight, when in one): tags.enable("where", ...) sends
+-- "tags where on" for each name, and "on" sends "tags on", the global
+-- switch. "tags <name> on" sets, it doesn't toggle (seen live), so one
+-- already on stays on. Each reply is hidden: "Tag option where turned ON",
+-- "Tags are now on." (seen live; where came back as sent, lowercase -
+-- taken to hold for every name)
+-- Cost: at login, a send and a one-off trigger per name
+function tags.enable(...)
+  local names = { ... }
+  game.on_login(function()
+    game.defer("tags_on_" .. table.concat(names, "_"), function()
+      for _, n in ipairs(names) do
+        local cmd, reply = "tags " .. n .. " on", "Tag option " .. n .. " turned ON"
+        if n == "on" then cmd, reply = "tags on", "Tags are now on." end
+        util.await("starts", reply, function(_, ctx) return util.hide(ctx) end, "tags_on_" .. n)
+        rune.send_raw(cmd)
+      end
+    end)
+  end)
+end
+
+-- This file's own: the global switch, then the room block's tags
+tags.enable("on", "roomnames", "roomdescs", "exits", "roomchars")
 
 return tags

@@ -38,6 +38,7 @@
 local util = require("client.util")
 local colors = require("client.ui.colors")
 local game = require("modules.core.game")       -- the room's zone and vnum
+local tags = require("modules.core.tags")       -- the map's tag options on
 local view = require("client.ui.view")       -- fighting and state changes (aard.char)
 local screen = require("client.ui.screen")   -- the pane's rows: the most map rows kept
 local map = require("modules.map")   -- what a bare map does (map.otherwise)
@@ -297,6 +298,8 @@ function minimap.refresh()
   quiet_next = true
   rune.send_raw("map")
 end
+-- The block and the name and exits in it, on before the refresh's map
+tags.enable("map", "mapnames", "mapexits")
 game.on_login(minimap.refresh)
 
 -- A run that stops with no room shown leaves RUNNING up (seen live: a run

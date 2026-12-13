@@ -7,7 +7,7 @@ Content for one zone each, in a folder named after the zone's keyword
   `modules/core/areas` loads it when you walk in and unloads it when you
   leave, so its triggers and aliases cost nothing elsewhere.
 - `<zone>/init.lua`, when there is one, is an ordinary module for what
-  works from anywhere (for example `bcc find`, `gnom`). List it in
+  works from anywhere (for example `bcc find`). List it in
   `private/playerdata/modules.lua` as `"areas.<zone>"`.
 - `widgets/` holds what the zone shows on screen, placed by the layout
   (`blackclaw`'s breath grid, an info pane item), with `process.lua` /

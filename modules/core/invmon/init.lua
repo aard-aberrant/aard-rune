@@ -63,4 +63,21 @@ function invmon.check()
 end
 game.on_login(invmon.check)
 
+-- The invmon tags on, at each login and /reload (after the fight, when in
+-- one). "invmon" toggles (the game's help): sent once, and again when its
+-- reply says that turned them off. Both replies hidden (seen live)
+-- Cost: at login, one or two sends and two one-off triggers
+local OFF = "You will no longer see inventory update tags."
+local ON = "You will now see inventory update tags."
+game.on_login(function()
+  game.defer("invmon_on", function()
+    util.await("starts", ON, function(_, ctx) return util.hide(ctx) end, "invmon_on")
+    util.await("starts", OFF, function(_, ctx)
+      rune.send_raw("invmon")
+      return util.hide(ctx)
+    end, "invmon_off")
+    rune.send_raw("invmon")
+  end)
+end)
+
 return invmon

@@ -1240,10 +1240,14 @@ M.peek = peek
 local function redraw_pane(p, now)
   local rows, cols = content(p)
   local resized = rows ~= p.rows or cols ~= p.cols
-  if resized then   -- a widget as wide as the pane: formatted again, in a priority's items too
+  -- A widget as wide as the pane: formatted again, in a priority's items
+  -- too. Stale, not dirty: dirty belongs only to a widget mark() has put in
+  -- its item's dirtyw - one dirty outside it is never processed again, and
+  -- its changes only set again (a hidden item's: deaf after a resize)
+  if resized then
     p.rows, p.cols = rows, cols
     local function widen(line)
-      for _, wd in ipairs(line.widgets) do if wd.w == "*" and wd.live then wd.dirty = true; line.dirty = true end end
+      for _, wd in ipairs(line.widgets) do if wd.w == "*" and wd.live then wd.stale = true; line.dirty = true end end
     end
     for _, it in ipairs(p.items) do
       if it.kind == "line" then widen(it)

@@ -65,7 +65,7 @@ modules/<name>/ loaded from your list (private/playerdata/modules.lua): init.lua
                 eq  spup  batch  defer
 areas/  one folder per area, <zone>/<zone>.lua while you're in it (blackclaw,
                 geniewish, knossos, seaking); its init.lua, a module like any
-                other, for what works anywhere (blackclaw, gnomalin, soh);
+                other, for what works anywhere (blackclaw, soh);
                 private ones in private/areas/
 display/        the default screen: screen (the containers) + status  list  comms
                 info  affects  minimap, and theme (colors); private/display/ overrides
@@ -144,7 +144,9 @@ In order of preference:
    same message reads fresh values. Aardwolf sometimes sends numbers as
    strings, so everything goes through `tonumber`.
 2. **The game's inline tags.** `{rname}`, `{affon}`, `{invmon}`, `{where}` and
-   the like. The tags stay on in the game. `modules/core/tags/init.lua` has the one
+   the like. Each module turns on the tag options it reads at login
+   (`tags.enable(name, ...)`; invmon, a toggle, in `modules/core/invmon`), so a
+   new account needs no setup. `modules/core/tags/init.lua` has the one
    trigger that looks at tag lines. Features register with
    `tags.on(name, fn)` instead of adding triggers, and `fn(rest, ctx)`
    returning `false` hides the line.
