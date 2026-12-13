@@ -98,6 +98,8 @@ colors.amber_tc  = rgb(215, 175, 95)   -- #D7AF5F (xterm-256 179)
 colors.green_tc  = rgb(0, 255, 0)      -- #00FF00, brighter than the palette's green
 colors.orange_tc = rgb(255, 128, 0)
 colors.steel_tc  = rgb(75, 100, 160)
+colors.sky_tc    = rgb(120, 140, 190)   -- a light steel blue
+colors.slate_tc  = rgb(60, 60, 95)      -- a dark blue-gray, for backgrounds
 
 -- Styles, not colors (no background). Faint is the terminal's own.
 -- Underline is ended by .off, not a reset, so it can
@@ -202,7 +204,7 @@ function colors.width(raw)
 end
 
 -- Cut a raw line to w visible columns, keeping its color codes, and end it
--- with a reset (the minimap's rows, the group pane's title). A line that
+-- with a reset (the minimap's rows, the group's title). A line that
 -- fits - every map row (the game's map is 29 wide, the pane 31) - is only
 -- counted, by two native gsubs, not walked a character at a time in Lua.
 -- Measured on lunar (real blocks): ~37 us a map block, was

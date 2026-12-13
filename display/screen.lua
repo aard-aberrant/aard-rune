@@ -1,6 +1,6 @@
 -- The screen (require("display.screen")): the containers' rectangles
 -- and the sizes the layout files use:
---   left column    group (what's left over), info (INFO_H), then a row of
+--   left column    list (what's left over), info (INFO_H), then a row of
 --                  minimap (MINIMAP_W x MINIMAP_H) beside affects (the rest)
 --   right column   RIGHT_W wide: comms (COMMS_H), the main output, the status
 --                  bars (2 rows, display/status.lua), the input
@@ -28,8 +28,8 @@ local layout = {
 -- between them
 local screen = require("client.ui.screen")
 local R, LEFT = layout.RIGHT_W, -(layout.RIGHT_W)   -- the left column ends where the right begins
-local below = layout.INFO_H + 1 + layout.MINIMAP_H  -- info and the minimap row, under the group pane
-screen:container { name = "group",   x = 0, y = 0, w = LEFT, h = -below, border = "right bottom" }
+local below = layout.INFO_H + 1 + layout.MINIMAP_H  -- info and the minimap row, under the list pane
+screen:container { name = "list",    x = 0, y = 0, w = LEFT, h = -below, border = "right bottom" }
 screen:container { name = "info",    x = 0, y = -below, w = LEFT, h = layout.INFO_H + 1, border = "right bottom" }
 screen:container { name = "minimap", x = 0, y = -layout.MINIMAP_H, w = layout.MINIMAP_W + 1, border = "right" }
 screen:container { name = "affects", x = layout.MINIMAP_W + 1, y = -layout.MINIMAP_H, w = LEFT, border = "right" }

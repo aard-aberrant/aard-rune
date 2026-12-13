@@ -196,10 +196,10 @@ local player = require("modules.core.player")
 -- provides yet waits, drawing nothing and taking no room - a module not
 -- in your list, or one that loads at login (below)
 include("display.status")  -- the status bars (TCK, HP/MN/MV, the focus spot ...) - before the
-                                -- group pane: its first bar runs the engine's pass (no extra bar)
-include("display.group")    -- the group pane
+                                -- list pane: its first bar runs the engine's pass (no extra bar)
+include("display.list")     -- the list pane: your campaign, else your group
 include("display.comms")    -- the comms pane: channels, tells, remote socials
-include("display.info")     -- the info pane: bcc, alerts, infomsg, quest, campaign, charinfo; /infopane
+include("display.info")     -- the info pane: bcc, alerts, infomsg, quest, campaign, charinfo; /pane info
 include("display.affects")  -- the affects pane, saf, affectsreset
 include("display.minimap")  -- the minimap pane
 

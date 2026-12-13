@@ -34,14 +34,20 @@ end
 
 -- The campaign -------------------------------------------------------------
 
--- Targets left and minutes left in one integer: count * 10000000 + minutes
--- (source: cp.on, cp.count, cp.ends)
-function P.cp_left(on, count, ends, now)
-  if on and count and ends then
+-- Mobs left, the campaign's mobs and minutes left in one integer: count *
+-- 1e9 + total * 1e7 + minutes; nil: no campaign (source: cp.count,
+-- cp.total, cp.ends)
+function P.cp_left(count, total, ends, now)
+  if count and ends then
     local m, nxt = mins_left(ends, now)
-    return count * 10000000 + m, nxt
+    return count * 1e9 + math.max(total or 0, count) * 1e7 + m, nxt
   end
 end
+
+-- A row of the campaign's list (cp.targets): state, mob and where in one
+-- string, so an unchanged row is one compare
+local STATE = { live = "l", current = "c", dead = "d" }
+function P.cp_target(r) return STATE[r.state] .. r.mob .. "\1" .. (r.where or "") end
 
 -- The area, with "k of n" when known (source: cp.on, cp.area, cp.area_k,
 -- cp.area_n)

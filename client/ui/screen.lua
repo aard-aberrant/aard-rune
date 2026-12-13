@@ -92,11 +92,13 @@
 --       above it cut to fit, blank rows up to it; x < 0: a bar's right side
 --     a widget's text may hold several lines ("\n")
 --   panel:list { source, records, key, process, format, order, max, every,
---     w, gap }: a row per record - each row processed and compared on its
---     own; format(v, key, cols); key a function of the record or a field
+--     w, gap }: a row per record - each row processed and compared on
+--     its own; format(v, key, cols); key a function of the record or a field
 --     name ("name"). records(v..., now) -> the list (default:
 --     the source's value); max: rows shown at most; columns of w cells
---     when the panel is wide enough
+--     when the panel is wide enough, the first filled down to the panel's
+--     bottom. A list may
+--     go in a priority's item: it counts while it has records
 --   panel:append { source, process, format }: a stream's events, each one
 --     kept (process -> nil drops it) is appended - every event counts
 --   panel:priority { shown, pin }: items, the first with something wins;
@@ -475,7 +477,7 @@ function Container:list(t)
   local src, key = t.source, t.key
   if type(src) == "string" then src = { src } end
   if type(key) == "string" then local f = key; key = function(r) return r[f] end end
-  local wd = { panel = self, kind = "list", lazy = true, src = src, key = key,
+  local wd = { panel = top_of(self), item = item_of(self), kind = "list", lazy = true, src = src, key = key,
                process = t.records or ident, every = t.every, max = t.max,
                rowproc = t.process or ident, format = t.format, order = t.order,
                cw = t.w, gap = t.gap or "  ", rows = {}, list = {}, dat = {}, out = nil,
@@ -1117,6 +1119,7 @@ end
 -- compared at the second (fresh: done, and changed)
 local function list_text(wd, room, cols, now)
   if not wd.live then return nil end   -- its data not provided yet: nothing, no room
+  if wd.stale then wd.stale, wd.dirty = false, true end   -- (changed while its item was hidden)
   if room and wd.before then room = room - nrows(wd.before) + 1 end   -- (a gap's rows taken off)
   if wd.fcols ~= cols then   -- a row's text may follow the width
     wd.fcols, wd.dirty, wd.fresh = cols, true, false
@@ -1164,13 +1167,17 @@ local function list_text(wd, room, cols, now)
   return wd.out
 end
 
--- an item has something: a widget's processed value isn't nil (one marked
--- with more to come is processed now)
+-- an item has something: a widget's processed value isn't nil, or a list
+-- has records (one marked with more to come is processed now; a changed
+-- list's records are looked at - its rows wait until it's drawn)
 local function available(item, now)
   local d = item.dirtyw
   for k = 1, #d do
     local wd = d[k]
-    if wd.again then wd.again = false; setlast(wd, run(wd, now)) end
+    if wd.kind == "list" then
+      local v = run(wd, now)
+      setlast(wd, (type(v) == "table" and v[1] ~= nil) or nil)
+    elseif wd.again then wd.again = false; setlast(wd, run(wd, now)) end
   end
   return item.have > 0
 end
@@ -1198,16 +1205,25 @@ local function priority_text(P, now, rows, cols, top, prows)
   if P.pub and P.shown ~= name then P.pub.set(P.shown_name, name); P.pub.publish() end
   P.shown = name
   if not best then return nil end
-  local out, placed, used = {}, best.placed, top
+  -- inner: the item's rows so far (a list gets the rest)
+  local out, placed, used, inner = {}, best.placed, top, 0
   for _, line in ipairs(best.items) do
     if line.kind == "line" then
       redraw_line(line, now, cols, rows)
       if not line.hidden then
+        local n = line.nrows
+        if not n then n = nrows(line.text); line.nrows = n end
         if placed then
-          local n = line.nrows
-          if not n then n = nrows(line.text); line.nrows = n end
-          used = place(out, top, used, line.text, line.y, prows, n)
-        else out[#out + 1] = line.text end
+          used = place(out, top, used, line.text, line.y, prows, n); inner = used - top
+        else out[#out + 1] = line.text; inner = inner + n end
+      end
+    elseif line.kind == "list" then
+      local s = list_text(line, rows - inner, cols, now)
+      if s then
+        local n = nrows(s)
+        if placed then
+          used = place(out, top, used, s, nil, prows, n); inner = used - top
+        else out[#out + 1] = s; inner = inner + n end
       end
     end
   end
@@ -1224,11 +1240,17 @@ M.peek = peek
 local function redraw_pane(p, now)
   local rows, cols = content(p)
   local resized = rows ~= p.rows or cols ~= p.cols
-  if resized then
+  if resized then   -- a widget as wide as the pane: formatted again, in a priority's items too
     p.rows, p.cols = rows, cols
+    local function widen(line)
+      for _, wd in ipairs(line.widgets) do if wd.w == "*" and wd.live then wd.dirty = true; line.dirty = true end end
+    end
     for _, it in ipairs(p.items) do
-      if it.kind == "line" then
-        for _, wd in ipairs(it.widgets) do if wd.w == "*" and wd.live then wd.dirty = true; it.dirty = true end end
+      if it.kind == "line" then widen(it)
+      elseif it.kind == "priority" then
+        for _, item in ipairs(it.list) do
+          for _, line in ipairs(item.items) do if line.kind == "line" then widen(line) end end
+        end
       end
     end
   end
@@ -1265,7 +1287,9 @@ local function redraw_pane(p, now)
     end
   end
   local text = concat(out, "\n")
-  if text ~= (p.text or "") then p.text = text; util.pane(p.name, text) end   -- empty: not written until it has something
+  -- empty: not written until it has something (written: not p.text, which
+  -- is the text template's method)
+  if text ~= (p.written or "") then p.written = text; util.pane(p.name, text) end
 end
 
 local function redraw_append(p, now)

@@ -15,11 +15,10 @@
 -- value (nil: nothing).
 -- What the pane shows is published as info.shown - an alert counts down
 -- only while it shows.
--- /infopane: list the items / pin one / reset (client/ui/pin.lua).
+-- /pane info: list the items / pin one / reset (client/ui/pin.lua).
 require("display.screen")
 local screen = require("client.ui.screen")
-local pins = require("client.ui.pin").new { key = "info_pin", command = "infopane", tag = "info", what = "info pane",
-  help = "list what can show in the info pane; <name>: pin one (it shows whenever it has something, beating all but an alert); reset: the normal order again" }
+local pins = require("client.ui.pin").new { note = "a pin beats all but an alert" }
 local pick = screen.containers.info:priority { shown = "info.shown", pin = pins.get }
 pick:item { name = "bcc", prio = 10, optional = true }:add(require("areas.blackclaw.widgets.bcc"))   -- (only in the crag)
 pick:item { name = "alert_crit", prio = 20, keep = true }:add(require("client.alerts.widgets.crit"))

@@ -67,7 +67,7 @@ areas/  one folder per area, <zone>/<zone>.lua while you're in it (blackclaw,
                 geniewish, knossos, seaking); its init.lua, a module like any
                 other, for what works anywhere (blackclaw, gnomalin, soh);
                 private ones in private/areas/
-display/        the default screen: screen (the containers) + status  group  comms
+display/        the default screen: screen (the containers) + status  list  comms
                 info  affects  minimap, and theme (colors); private/display/ overrides
 private/        yours, git-ignored (util.private): playerdata/ (characters/<name>/:
                 character, eqsets, weapons, portals; classes, affects, modules -
@@ -245,9 +245,12 @@ walk stalls.
 - **The info pane** (`display/info.lua`) is a priority container: the first item with
   something to show wins - Black Claw Crag's grid, alerts, infomsg, quest, campaign, charinfo.
   Each item is a builder in its module's `widgets/`, listed by `info.lua` in order.
-  `/infopane` (`client/ui/pin.lua`, for any priority container) lists the items and pins one.
+  `/pane info` (`client/ui/pin.lua`: `/pane` covers every priority container, by its name) lists the items and pins one.
   `alerts.alert(level, secs, title, text)` (`client/alerts/init.lua`) flashes it; an alert counts down only while it's shown
   (`info.shown`, published by the container).
+- **The list pane** (`display/list.lua`) is a priority container too: the campaign's mobs
+  while you're on one (`modules/cpquest/widgets/targets.lua`, a row each still to kill:
+  the current one first, then in `cn`'s order), else the group; `/pane list` lists and pins them. A list can sit in a priority's item.
 
 **The target.** `modules/target/init.lua` holds the one mob you're after: area,
 keyword, name and room. Quest (`qx`) and campaign (`cn`) set it, and `k` and

@@ -1,5 +1,5 @@
 -- Group processors (require("modules.group.process")): modules/group/init.lua's members
--- -> what the group pane's list compares, a member at a time.
+-- -> what the list pane's group compares, a member at a time.
 local floor = math.floor
 
 local P = {}

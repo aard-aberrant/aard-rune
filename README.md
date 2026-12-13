@@ -58,7 +58,7 @@ game's own tags wherever it can, and through its text only where those can't tel
 
 ```
 ┌──────────────────────────────┬──────────────────────────────────────┐
-│ group                        │ comms                     (12 rows)  │
+│ list                         │ comms                     (12 rows)  │
 │ (the rest of the height)     ├──────────────────────────────────────┤
 │                              │                                      │
 ├──────────────────────────────┤ main output                          │
@@ -73,9 +73,10 @@ game's own tags wherever it can, and through its text only where those can't tel
      left column: the rest        right column: 100 wide
 ```
 
-- **group**: your group, two columns.
+- **list**: your campaign's mobs still to kill while you're on one (the
+  current one first, then in the order `cn` takes them), else your group, two columns. `/pane list` lists and pins them.
 - **info**: one thing at a time, by priority: an alert, the quest, the
-  campaign, your gold, points and stats (charinfo). `/infopane` lists and pins them; `/infomsg` puts your
+  campaign, your gold, points and stats (charinfo). `/pane info` lists and pins them; `/infomsg` puts your
   own text there.
 - **minimap**: the game's own map for your room; RUNNING during a run.
 - **affects**: your tracked affects, recoveries, what runs out next.

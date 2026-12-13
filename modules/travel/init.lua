@@ -752,7 +752,10 @@ local function choose(title, choices, on_none, act)
       -- The room you're in is no choice
       if dist[v] > 0 then items[#items + 1] = { c = c, v = v, d = dist[v] } end
     else
-      lost[#lost + 1] = c.text
+      -- name and area (a room's or a label's; an area choice is its own)
+      local v = not c.zone and c.set and next(c.set)
+      local r = v and M.rooms[v]
+      lost[#lost + 1] = c.text .. "\t" .. (r and area_label(r.area) or "")
     end
   end
   if #items == 0 and #lost == 0 then
@@ -761,9 +764,22 @@ local function choose(title, choices, on_none, act)
   end
   if #items == 0 then
     if on_none then on_none(); return end
-    table.sort(lost)
-    warn("[travel] " .. title .. ": no route from here to " .. table.concat(lost, ", ", 1, math.min(#lost, 5))
-      .. (#lost > 5 and ", ..." or "") .. " - not linked to this part of the map. g <area> falls back to the game's runto.")
+    -- Each name once, with its area and how many rooms (several same-named
+    -- rooms are a choice each): "A Jagged Path (8 rooms, Black Claw Crag)"
+    local n, names = {}, {}
+    for _, t in ipairs(lost) do
+      if not n[t] then n[t] = 0; names[#names + 1] = t end
+      n[t] = n[t] + 1
+    end
+    table.sort(names)
+    for i, t in ipairs(names) do
+      local name, area = t:match("^(.-)\t(.*)$")
+      local k = n[t]
+      local note = (k > 1 and (k .. " rooms") or "") .. ((k > 1 and area ~= "") and ", " or "") .. area
+      names[i] = note ~= "" and (name .. " (" .. note .. ")") or name
+    end
+    warn("[travel] " .. title .. ": no route from here to " .. table.concat(names, ", ", 1, math.min(#names, 5))
+      .. (#names > 5 and ", ..." or "") .. " - not linked to this part of the map. g <area> falls back to the game's runto.")
     return
   end
   -- by the steps the picker shows (sorting by cost -

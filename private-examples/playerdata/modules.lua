@@ -12,7 +12,7 @@ return {
   modules = {
     "login",      -- answers the login prompts from private/moduledata/login/credentials.txt
     "spellup",    -- su: your spellups, autoassist left as it was
-    "group",      -- your group (the group pane)
+    "group",      -- your group (the list pane)
     "charinfo",   -- gold, points and stats (the info pane)
     "comms",      -- channels and tells (the comms pane)
     "affects",    -- your affects (the affects pane)

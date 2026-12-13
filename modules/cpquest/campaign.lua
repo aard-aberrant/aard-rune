@@ -1,6 +1,7 @@
 -- Campaigns. Each campaign mob is handled
--- like a quest mob: cn makes one the target (src "campaign") and goes
--- (target.go) - to its area, then on a second cn to its room.
+-- like a quest mob: the next one is the target (src "campaign") as soon
+-- as there is no current one (auto_pick), and cn goes (target.go) - to
+-- its area, then on a second cn to its room.
 -- The list comes from the game's "cp check" reply - there is no GMCP for
 -- campaigns - read whenever it arrives, typed or not:
 --   You still have to kill * <mob> (<place>)       one per mob
@@ -33,7 +34,8 @@
 local util = require("client.util")
 local game = require("modules.core.game")       -- the area you're in (cn's order)
 local target = require("modules.target")   -- cn sets it, a kill drops it
-local travel = require("modules.travel")   -- the map's room names, the area picker
+local travel = require("modules.travel")   -- the map's room names, the area picker, the route search
+local map = require("modules.map")         -- the rooms (the route's distances)
 local areas = require("modules.core.areas")   -- areas.data, zone_of, same_area, mob_room, mob_keyword
 local tags = require("modules.core.tags")      -- cn waits while a walk runs
 
@@ -45,6 +47,8 @@ local reading = false -- inside a cp check reply
 local ends            -- os.time() the campaign ends
 local cur             -- the current entry (a copy), or nil
 local cur_dead = false
+local picked = false   -- cur chosen by auto_pick, not yet by cn
+local auto_pick       -- (below, at cn)
 local skipped = {}    -- mob names cn next passed over
 local queue = {}      -- per cp check not answered yet: true = hide its reply
 local hiding = false  -- the reply being read is ours
@@ -66,6 +70,15 @@ local function totals_save()
   rune.session.set(TOTALS, table.concat(parts, ","))
 end
 local function totals_clear() totals = {}; rune.session.set(TOTALS, "") end
+-- The campaign's mobs: the most any cp check listed this campaign (a cp
+-- check lists only those still to kill), for "N of T left". Kept in
+-- rune.session, so a /reload keeps it; after a restart mid-campaign it
+-- starts from the next cp check
+local TOTAL = "campaign_total"
+local total = tonumber(rune.session.get(TOTAL)) or 0
+-- the campaign over or a new one: both start again
+local dist = {}   -- zone -> { zone -> steps }: the route's distances (below)
+local function forget() totals_clear(); total = 0; rune.session.set(TOTAL, ""); dist = {} end
 local REPLY_WAIT = 120   -- the game answers only once a fight is over
 -- Both groups exist only while on (util.group)
 local reply_trig, live_trig = util.group(), util.group()
@@ -99,13 +112,15 @@ local function count(name)
   return n
 end
 
--- The info pane's data -----------------------------------------------------
+-- The list pane's data -----------------------------------------------------
 
 local view = require("client.ui.view")
-local C = view.provides("aard.campaign", "your campaign's current target, for the info pane", {
-  ["cp.on"]      = { "boolean", "cn has picked a mob on a campaign" },
-  ["cp.count"]   = { "number", "mobs left to kill" },
+local C = view.provides("aard.campaign", "your campaign: its mobs and the current one, for the list pane", {
+  ["cp.on"]      = { "boolean", "a current mob on a campaign" },
+  ["cp.count"]   = { "number", "mobs left to kill; nil: no campaign known" },
+  ["cp.total"]   = { "number", "the campaign's mobs, as far as known (the most a cp check listed)" },
   ["cp.ends"]    = { "timestamp", "when the campaign ends" },
+  ["cp.targets"] = { "list", "the mobs still to kill, the current one first: { mob, where (its zone, \"<multiple>\" or \"<unknown>\"), state: live, current, dead }" },
   ["cp.area"]    = { "text", "the mob's area" },
   ["cp.area_k"]  = { "number", "which of the area's campaign mobs it is (by kills there); nil: the area had one" },
   ["cp.area_n"]  = { "number", "how many campaign mobs the area had; nil: one" },
@@ -114,16 +129,189 @@ local C = view.provides("aard.campaign", "your campaign's current target, for th
   ["cp.keyword"] = { "text", "its keyword to target it by (areas.mob_keyword, from an area module); nil: none" },
   ["cp.maze"]    = { "number", "its maze room (areas.mob_room); nil: none" },
   ["cp.dead"]    = { "boolean", "the last cp check listed it Dead (not repopped yet)" },
-  ["cp.killed"]  = { "boolean", "killed: cn for the next" },
+  ["cp.killed"]  = { "boolean", "the current mob killed: the next comes after the fight" },
 })
 
+-- The order cn takes the areas in, shared by pick (below) and the list:
+-- areas with no Dead mob first - the one you're in, then the rest by the
+-- route (area_order, below); then mobs placed only by a room name several areas share;
+-- then areas holding a Dead mob (yours first); then mobs the map doesn't
+-- know. Mobs cn next skipped after all of those
+local function tier(zone, multi, mob, here, dead)
+  local t
+  if not zone then t = multi and 2 or 5
+  elseif not dead[zone] then t = zone == here and 0 or 1
+  else t = zone == here and 3 or 4 end
+  if skipped[mob] then t = t + 10 end
+  return t
+end
+-- zone -> true while the list has a Dead mob there
+local function dead_zones()
+  local d = {}
+  for _, e in ipairs(list) do if e.dead and e.zone then d[e.zone] = true end end
+  return d
+end
+-- zone -> its first place in the campaign's list (cp check order)
+local function firsts()
+  local f = {}
+  for i, e in ipairs(list) do if e.zone and not f[e.zone] then f[e.zone] = i end end
+  return f
+end
+
+-- The route -------------------------------------------------------------
+-- The areas in the order that walks the fewest steps: from the area you're
+-- in, the nearest next, then improved by reversing stretches of it (2-opt)
+-- while that shortens it - near the shortest, not proven so. The areas with
+-- no Dead mob first, then those with one, from where the first part ends.
+-- Steps are T.search's (walks, portals, home), area to area: from the room
+-- you'd enter it by - the first one of it a search from where you were
+-- reaches - to the nearest room of the other. Measured all at once out of a
+-- fight (measure, at each cp check), one search per area, kept for the
+-- campaign; an area not measured yet: cp check order (firsts) for all
+local FAR = 1e6   -- no route on the map: last
+local entry = {}  -- zone -> the room the distances from it start at
+-- One search from room `from`: zone -> steps to its nearest room, for the
+-- zones in `want`; the room each is first reached at into entry, if unset
+local function steps_from(from, want)
+  local got, left = {}, 0
+  for _ in pairs(want) do left = left + 1 end
+  local first = {}
+  local _, _, _, d = travel.search(from, function(v)
+    local r = map.rooms[v]
+    local z = r and r.area
+    if z and want[z] and not first[z] then first[z] = v; left = left - 1 end
+    return left == 0
+  end)
+  for z, v in pairs(first) do got[z] = d[v]; entry[z] = entry[z] or v end
+  return got
+end
+-- Every area of the list measured, and the one you're in (fight's end)
+local function measure()
+  local want, need = {}, false
+  for _, e in ipairs(list) do if e.zone then want[e.zone] = true end end
+  local here = game.room.zone
+  for z in pairs(want) do if not dist[z] then need = true end end
+  if here and here ~= "" and not dist[here] then need = true end
+  if not need then return end
+  -- any measured row that lacks a newer zone: measure it again
+  for z, row in pairs(dist) do
+    for w in pairs(want) do if row[w] == nil then dist[z] = nil; break end end
+  end
+  if not map.here then return end   -- (the room not known yet: the next cp check)
+  local from_here = steps_from(map.here, want)
+  if here and here ~= "" then dist[here] = from_here; entry[here] = entry[here] or map.here end
+  -- an area the search can't reach has no entry: no route from it either
+  -- (cost: FAR, last)
+  for z in pairs(want) do
+    if not dist[z] then dist[z] = entry[z] and steps_from(entry[z], want) or {} end
+  end
+end
+local function cost(a, b)
+  if a == b then return 0 end
+  local row = dist[a]
+  return row and row[b] or FAR
+end
+-- `nodes` (zones) in the shortest order found, from zone `start`
+local function path(start, nodes)
+  local order, used, at = {}, {}, start
+  for _ = 1, #nodes do
+    local best, bd
+    for _, n in ipairs(nodes) do
+      if not used[n] then
+        local c = cost(at, n)
+        if not bd or c < bd then best, bd = n, c end
+      end
+    end
+    used[best] = true
+    order[#order + 1] = best
+    at = best
+  end
+  local function len(o)
+    local sum, p = 0, start
+    for _, n in ipairs(o) do sum = sum + cost(p, n); p = n end
+    return sum
+  end
+  local cur_len, better = len(order), true
+  while better do
+    better = false
+    for i = 1, #order - 1 do
+      for j = i + 1, #order do
+        local o = {}
+        for k = 1, #order do o[k] = order[k] end
+        for k = i, j do o[k] = order[j - (k - i)] end
+        local l = len(o)
+        if l < cur_len then order, cur_len, better = o, l, true end
+      end
+    end
+  end
+  return order
+end
+-- zone -> its place in the order you'll visit the areas: the route when
+-- every area is measured, else cp check order
+local function area_order()
+  local f = firsts()
+  local here = game.room.zone
+  local live, dead, dz = {}, {}, dead_zones()
+  for z in pairs(f) do
+    if not dist[z] then return f end
+    if dz[z] then dead[#dead + 1] = z else live[#live + 1] = z end
+  end
+  -- (pairs' order: the cp check's, for the nearest's ties)
+  table.sort(live, function(a, b) return f[a] < f[b] end)
+  table.sort(dead, function(a, b) return f[a] < f[b] end)
+  local start = (here and dist[here]) and here or (live[1] or dead[1])
+  local rank, n = {}, 0
+  local first_part = path(start, live)
+  for _, z in ipairs(first_part) do n = n + 1; rank[z] = n end
+  for _, z in ipairs(path(first_part[#first_part] or start, dead)) do n = n + 1; rank[z] = n end
+  return rank
+end
+
+local function targets()
+  -- The mobs still to kill: the current one first, then in the order you'll
+  -- visit the areas (tier, as cn takes them); an area's mobs together, in
+  -- cp check order but a maze's by room (as cn).
+  -- where: the area's short name; a room name several areas share
+  -- "<multiple>" (the current one: the area cn's picker chose), one the map
+  -- doesn't have "<unknown>"
+  local here, dead, first = game.room.zone, dead_zones(), area_order()
+  local t, keys, found = {}, {}, false
+  for i, e in ipairs(list) do
+    local multi = e.where and #e.where > 1
+    -- (cur is a copy: a cp check makes new entries) the first of its name
+    -- and place
+    local now = not found and cur and not cur_dead and e.mob == cur.mob and e.place == cur.place
+    if now then found = true end
+    local mr = e.zone and maze_room(e)
+    keys[i] = { now and 0 or 1, tier(e.zone, multi, e.mob, here, dead), e.zone and first[e.zone] or (1000 + i),
+                mr and (1000 + mr) or i }
+    t[i] = { mob = e.mob, where = e.zone or (multi and "<multiple>" or "<unknown>"),
+             state = now and "current" or e.dead and "dead" or "live" }
+  end
+  local idx = {}
+  for i = 1, #list do idx[i] = i end
+  table.sort(idx, function(x, y)
+    local a, b = keys[x], keys[y]
+    for k = 1, 4 do if a[k] ~= b[k] then return a[k] < b[k] end end
+    return false
+  end)
+  local out = {}
+  for n, i in ipairs(idx) do out[n] = t[i] end
+  return out
+end
+
 local function row()
-  -- Nothing until cn has picked a mob: a cp check alone (after cp request,
-  -- or at load) leaves the pane to what was there
-  local on = ends ~= nil and cur ~= nil
+  -- The campaign: once a cp check has listed it
+  local known = ends ~= nil
+  C.set("cp.count", known and #list or nil)
+  C.set("cp.total", known and math.max(total, #list) or nil)
+  C.set("cp.ends", ends)
+  C.set("cp.targets", known and list[1] and targets() or nil)
+  -- The current mob: nothing until one is picked
+  local on = known and cur ~= nil
   C.set("cp.on", on)
   if not on then
-    for _, k in ipairs({ "count", "ends", "area", "area_k", "area_n", "room", "mob", "keyword", "maze", "dead", "killed" }) do
+    for _, k in ipairs({ "area", "area_k", "area_n", "room", "mob", "keyword", "maze", "dead", "killed" }) do
       C.set("cp." .. k, nil)
     end
     C.publish()
@@ -146,8 +334,6 @@ local function row()
   for _, e in ipairs(list) do
     if e.mob == cur.mob and e.place == cur.place then dead = e.dead and true or false; break end
   end
-  C.set("cp.count", #list)
-  C.set("cp.ends", ends)
   C.set("cp.area", cur.area_name)
   C.set("cp.area_k", k)
   C.set("cp.area_n", all)
@@ -164,8 +350,8 @@ end
 target.on_change(function(t) if cur and (not t or t.src == "campaign") then row() end end)
 
 local function reset()
-  list, ends, cur, cur_dead, skipped, on_cp = {}, nil, nil, false, {}, false
-  totals_clear()
+  list, ends, cur, cur_dead, skipped, on_cp, picked = {}, nil, nil, false, {}, false, false
+  forget()
   target.clear("campaign")
   row()
 end
@@ -253,6 +439,7 @@ reply("^You have (\\d+) days?, (\\d+) hours? and (\\d+) minutes? left to finish 
     reading = false
     ends = os.time() + tonumber(m[1]) * 86400 + tonumber(m[2]) * 3600 + tonumber(m[3]) * 60
     place_all()
+    if #list > total then total = #list; rune.session.set(TOTAL, tostring(total)) end
     -- each area's count, kept at its most (totals, above)
     local per, grew = {}, false
     for _, e in ipairs(list) do if e.zone then per[e.zone] = (per[e.zone] or 0) + 1 end end
@@ -263,10 +450,12 @@ reply("^You have (\\d+) days?, (\\d+) hours? and (\\d+) minutes? left to finish 
     if cur and not cur_dead and count(cur.mob) < cur.n then
       cur_dead = true
       target.clear("campaign")
-      say("[campaign] " .. cur.mob .. " killed - cn for the next, " .. #list .. " left.")
+      say("[campaign] " .. cur.mob .. " killed, " .. #list .. " left.")
     elseif cur and not cur_dead then
       cur.n = count(cur.mob)
     end
+    game.defer("cp_measure", function() measure(); row() end)
+    auto_pick()
     row()
     if hiding then
       hiding, notes_until = false, os.time() + 2   -- the notes that follow
@@ -316,7 +505,7 @@ local function started()
 end
 reply("tells you 'Good luck in your campaign!'", function(_, ctx)
   -- a new campaign: the last one's area counts go (if its end was missed)
-  if ctx.line:clean():find("tells you 'Good luck in your campaign!'$") then totals_clear(); started() end
+  if ctx.line:clean():find("tells you 'Good luck in your campaign!'$") then forget(); started() end
 end, "cp_started", "contains")
 reply("You are already on an active campaign!", started, "cp_on_already", "exact")
 
@@ -361,7 +550,8 @@ live("^Congratulations, that was one of your CAMPAIGN mobs!$", function()
   if cur and not cur_dead and e.mob == cur.mob then
     cur_dead = true
     target.clear("campaign")
-    say("[campaign] " .. cur.mob .. " killed - cn for the next, " .. #list .. " left.")
+    say("[campaign] " .. cur.mob .. " killed, " .. #list .. " left.")
+    auto_pick()
   else
     say("[campaign] " .. e.mob .. " killed, " .. #list .. " left.")
   end
@@ -371,6 +561,10 @@ end, "cp_kill")
 -- The enemy's name, without the game's color codes: aard.char's enemy
 -- (modules/core/game/init.lua takes the codes out), when it changes - not on each
 -- char.status
+-- The list's order counts the area you're in: again when it changes
+require("client.ui.view").subscribe("room.zone", function()
+  if ends and list[1] then row() end
+end)
 require("client.ui.view").subscribe("enemy", function(_, e)
   if type(e) == "string" and e ~= "" then last_enemy = e:lower() end
 end)
@@ -378,30 +572,17 @@ sync()
 
 -- cn --------------------------------------------------------------------
 
--- The next entry: areas with no Dead mob first - the one you're in, then
--- the rest in cp check order; then mobs placed only by a room name several
--- areas share (cn opens a picker of them); then areas holding a Dead mob
--- (yours first), the Dead ones last in each; then mobs the map doesn't
--- know. Last of all, the ones cn next skipped. In a maze area (an area
+-- The next entry: the areas in tier's order (above), the Dead ones last in
+-- each. In a maze area (an area
 -- module's maze rooms, areas.mob_room) the mobs outside the maze come first, then the maze's by room, lowest first - the
 -- maze only runs forward
 local function pick()
-  local here, dead, first = game.room.zone, {}, {}
-  for i, e in ipairs(list) do
-    local z = e.zone or ("?" .. i)
-    if e.dead then dead[z] = true end
-    first[z] = first[z] or i
-  end
+  local here, dead, first = game.room.zone, dead_zones(), area_order()
   local best, best_key
   for i, e in ipairs(list) do
-    local z = e.zone or ("?" .. i)
-    local tier
-    if not e.zone then tier = (e.where and #e.where > 1) and 2 or 5
-    elseif not dead[z] then tier = e.zone == here and 0 or 1
-    else tier = e.zone == here and 3 or 4 end
-    if skipped[e.mob] then tier = tier + 10 end
     local mr = maze_room(e)
-    local key = { tier, first[z], e.dead and 1 or 0, mr and (1000 + mr) or i }
+    local key = { tier(e.zone, e.where and #e.where > 1, e.mob, here, dead),
+                  e.zone and first[e.zone] or (1000 + i), e.dead and 1 or 0, mr and (1000 + mr) or i }
     local better = not best_key
     if not better then
       for k = 1, 4 do
@@ -415,7 +596,7 @@ end
 
 -- Returns true when it sent you on your way itself (the area picker)
 local function aim(e)
-  cur, cur_dead = e, false
+  cur, cur_dead, picked = e, false, false
   cur.n = count(e.mob)
   -- To another area: a hidden cp check first. Out of a fight nothing waits
   -- ahead of it, so its reply comes as the walk starts, and puts right
@@ -442,6 +623,28 @@ local function aim(e)
   row()
 end
 
+-- The next mob, chosen for you when there is no current one: after each cp
+-- check reply and when the current mob dies. Only chosen - cn goes to it,
+-- and does what choosing it there would (the hidden cp check before
+-- another area, the picker of a room name several areas share). Held to
+-- the fight's end: target.set can send a hidden where
+function auto_pick()
+  if #list == 0 or (cur and not cur_dead) then return end
+  game.defer("cp_pick", function()
+    if #list == 0 or (cur and not cur_dead) then return end
+    local e = pick()
+    if not e then return end
+    cur, cur_dead, picked = e, false, true
+    cur.n = count(e.mob)
+    if e.zone then
+      target.set({ name = e.mob, zone = e.zone, room = e.room, src = "campaign" })
+    else
+      target.clear("campaign")
+    end
+    row()
+  end)
+end
+
 rune.alias.exact("cn", function(args)
   if #list == 0 then warn("[campaign] cn: no campaign mobs - cp check first."); return end
   if tags.walking() then warn("[campaign] cn: still on the way - cn again once the walk ends."); return end
@@ -449,6 +652,8 @@ rune.alias.exact("cn", function(args)
   if skip and cur then skipped[cur.mob] = true end
   if skip or not cur or cur_dead then
     if aim(pick()) then return end
+  elseif picked then
+    if aim(cur) then return end
   elseif not cur.zone and cur.where and #cur.where > 1 then
     aim(cur)   -- the picker again: none chosen yet
     return

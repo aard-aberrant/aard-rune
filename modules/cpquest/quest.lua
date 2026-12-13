@@ -49,7 +49,10 @@ local START_KEY = "quest_start"   -- os.time() the quest began
 -- good to a minute (seen live: the game was ready while QST still showed
 -- 1). So during a wait "request quest" goes out each tick (GMCP, nothing
 -- shows): when the answer drops (3 to 2), a minute has just turned, and the
--- countdown is reset from it - good to a tick. The game's "ready" wins
+-- countdown is reset from it - good to a tick. The game's "ready" wins.
+-- Offline the countdown is forgotten ("--"): the game's wait doesn't run
+-- while you're logged out, and an answer that hasn't dropped would keep a
+-- ready time already past. The login request starts it again
 local qst = { state = nil, ready_at = 0, warn = false, last = nil }   -- state: nil, "wait", "ready", "active"
 
 -- Published (client/ui/view.lua) for QST and any other display of it
@@ -130,6 +133,11 @@ rune.gmcp.on("comm.tick", function()
   if qst.state == "wait" and os.time() >= qst.ready_at then qst.state = "ready"; publish() end
   if not qst.state or qst.state == "wait" then rune.gmcp.send("request quest") end
 end, { name = "quest_tick" })
+
+rune.hooks.on("disconnected", function()
+  qst.state, qst.ready_at, qst.warn, qst.last = nil, 0, false, nil
+  publish()
+end, { name = "quest_offline" })
 
 -- The event lines (red brackets and numbers,
 -- yellow words, white labels)

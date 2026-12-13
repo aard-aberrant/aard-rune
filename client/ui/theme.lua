@@ -36,7 +36,7 @@ local function warn(s) rune.echo(colors.amber_tc("[theme] " .. s)) end
 -- The palette: names, in /theme's order. Each defaults to client/ui/colors.lua's
 local PALETTE = {
   "default", "dark", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "gray",
-  "black_tc", "amber_tc", "green_tc", "orange_tc", "steel_tc",
+  "black_tc", "amber_tc", "green_tc", "orange_tc", "steel_tc", "sky_tc", "slate_tc",
   "bold", "faint", "underline",
 }
 local IS_PALETTE = {}
@@ -60,7 +60,7 @@ local ROLES = {
   { "unavailable", P.faint,     "no value to show: \"--\", 2XP/2QP off, affects off, empty timer bands, no totem, group members not here" },
   { "quiet",       P.gray,      "k with no target" },
   { "value",       P.cyan,      "status values, help usage, eq levels" },
-  { "self",        P.cyan,      "your name in the group pane" },
+  { "self",        P.cyan,      "your name in the group (the list pane)" },
   { "heading",     P.green,     "help's [Aardwolf commands] / [Rune commands]" },
   { "on",          P.green,     "a thing on or live: AC, debug on, DPS and PUP while counting" },
   { "off",         P.gray,      "a toggle off: AC, debug off, REC with no log open" },

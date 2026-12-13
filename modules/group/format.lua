@@ -9,7 +9,7 @@ local theme = require("client.ui.theme")
 local F = require("client.ui.format")
 local P = require("modules.group.process")
 
-theme.define("group", "The group pane", {
+theme.define("group", "Your group (the list pane)", {
   { "marker",      theme.green,             "L / F / E: leader, followed, both" },
   { "title",       theme.yellow,            "the group's name, where the game sets no color" },
   { "title_band",  colors.bg(theme.default), "the name's row background" },
