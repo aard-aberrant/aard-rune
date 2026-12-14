@@ -18,8 +18,8 @@
 -- little.", "A ... blows from the <dir>.") are hidden, with the blank after.
 -- A reading is owed after login and a reboot, and while a moon is unknown:
 -- a quiet weather goes out at login wherever you are, and otherwise when
--- you stand in your home room (outdoors on purpose; modules/travel/init.lua's
--- home_vnum), not walking, 30 s after the last. Ours is hidden; a weather
+-- you stand in your home room (outdoors on purpose; your character's
+-- home.vnum), not walking, 30 s after the last. Ours is hidden; a weather
 -- you type shows, and is read the same. The state survives a /reload.
 -- 3MN light (ticks, not minutes; 11 columns so the row doesn't shift):
 --   3MN ??        yellow: a reading is owed - type weather outdoors
@@ -41,7 +41,7 @@ theme.define("moon", "3MN, the moons (status bar)", {
 local game = require("modules.core.game")       -- state, room, tick, at login
 local tags = require("modules.core.tags")       -- no reading while walking
 local alerts = require("client.alerts")   -- the all-up alert
-local player = require("modules.core.player")    -- home_vnum
+local player = require("modules.core.player")    -- home.vnum
 
 -- First: weather messages on (config noweather off) - rises, falls and
 -- weather replies are what this reads. Asked of modules/login, which sends
@@ -300,7 +300,7 @@ end)
 -- Owed: at home, standing, not walking, 30 s after the last
 local function ready()
   if not need() then return end
-  if game.state == 3 and game.room.num == player.get("home_vnum") and not tags.walking()
+  if game.state == 3 and game.room.num == player.get("home").vnum and not tags.walking()
      and os.time() - ask_at >= 30 then
     ask()
   end

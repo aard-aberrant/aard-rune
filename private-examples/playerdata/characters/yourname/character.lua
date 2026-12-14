@@ -9,9 +9,11 @@
 -- A value several modules read is a plain key; one only a module reads
 -- goes in that module's section (align = { ... }).
 return {
-  -- home: g, qc, and routes use it as a jump from anywhere that allows it
-  home_cmd  = "recall",            -- how you get there: "home" with a manor, else "recall"
-  home_vnum = 12345,               -- the room home_cmd lands in (the minimap's header shows it there)
+  -- home (required: a loud warning at login without it): g, qc, and routes
+  -- use it as a jump from anywhere that allows it. cmd: how you get there,
+  -- "home" with a manor, else "recall"; vnum: the room it lands in (the
+  -- minimap's header shows it there)
+  home = { cmd = "recall", vnum = 12345 },
 
   -- containers
   eqbag     = "eqbag",          -- eqwear, dt, sleep: gear comes from it and goes back

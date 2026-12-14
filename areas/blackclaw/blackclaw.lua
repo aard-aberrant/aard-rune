@@ -66,7 +66,7 @@ local T = theme.define("bcc", "Blackclaw", {
 })
 local game = require("modules.core.game")   -- room, state
 local mapper = require("modules.map")       -- the run count: home's room note
-local player = require("modules.core.player")       -- home_vnum
+local player = require("modules.core.player")       -- home.vnum
 
 local say, err = util.say, util.err
 
@@ -358,12 +358,9 @@ A.trigger.exact("The lingering flames lick at your skin, burning you!", function
 -- left alone.
 
 local function count_run()
-  local home = player.get("home_vnum", "[bcc] run not counted:")
-  local r = home and mapper.rooms[home]
-  if not r then
-    if home then util.warn("[bcc] home_vnum " .. home .. " isn't on the map - run not counted.") end
-    return
-  end
+  local home = player.get("home").vnum
+  local r = mapper.rooms[home]
+  if not r then util.warn("[bcc] home.vnum " .. home .. " isn't on the map - run not counted."); return end
   local runs = r.note == "" and 0 or tonumber(r.note:match("^bcc runs (%d+)"))
   if not runs then util.err("[bcc] home's room note isn't a run count, not updated: " .. r.note); return end
   runs = runs + 1

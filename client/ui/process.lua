@@ -7,10 +7,11 @@ local ceil, floor, NEVER = math.ceil, math.floor, math.huge
 
 local P = {}
 
--- n cut to what client/ui/format.lua's short shows: 2512345 -> 2500000;
--- nil stays nil
+-- n cut to what client/ui/format.lua's short shows: 2512345 -> 2500000,
+-- 1234567890 -> 1230000000; nil stays nil
 function P.round(n)
   if not n then return nil end
+  if n >= 1000000000 then return floor(n / 10000000) * 10000000 end
   if n >= 1000000 then return floor(n / 100000) * 100000 end
   if n >= 1000 then return floor(n / 1000) * 1000 end
   return n

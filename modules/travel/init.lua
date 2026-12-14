@@ -36,7 +36,7 @@
 --   a portal (one step to its vnum) - not from no-portal rooms (data 1 or 3),
 --     only portals your tier level allows, only ones with a vnum. The held
 --     default portal costs 1 (it's only "enter")
---   "home" (one step to home_vnum, sending home_cmd) - not from no-recall rooms (data 2 or 3)
+--   "home" (one step to home.vnum, sending home.cmd) - not from no-recall rooms (data 2 or 3)
 -- Exits flagged avoid (2) are never used.
 
 local util = require("client.util")
@@ -129,8 +129,8 @@ end
 
 -- Cheapest route from `from` (Dial's algorithm - Dijkstra with whole-number
 -- costs kept in buckets). A room costs 1; a portal portal_cost (1 for the
--- held default portal, which is only "enter"); home 1 (home_cmd to
--- home_vnum, your character's keys; either unset: no home step). With
+-- held default portal, which is only "enter"); home 1 (your character's
+-- home: its cmd, to its vnum). With
 -- `goal(vnum)`, stops at the cheapest room where it's true and returns that
 -- vnum; without one, explores everything. `walk_only`: exits only - no
 -- home, no portals (ga; gm and the like inside the area you're in, first).
@@ -141,7 +141,8 @@ function T.search(from, goal, walk_only)
   local prev, how, dist, hops = { [from] = false }, {}, { [from] = 0 }, { [from] = 0 }
   local portals = walk_only and {} or portal_steps()
   local portals_done, home_done = walk_only, walk_only
-  local home, home_cmd = player.get("home_vnum"), player.get("home_cmd")
+  local h = player.get("home")
+  local home, home_cmd = h.vnum, h.cmd
   local done = {}
   local buckets, c, top = { [0] = { from } }, 0, 0
   local v   -- the room being expanded
@@ -176,7 +177,7 @@ function T.search(from, goal, walk_only)
             portals_done = true
             for _, p in ipairs(portals) do step(p.to, p.name, p.cmds, p.cost) end
           end
-          if not home_done and home and home_cmd and not blocks(r, "2", "3") then
+          if not home_done and not blocks(r, "2", "3") then
             home_done = true
             step(home, "home", home_cmd, 1)
           end
@@ -328,10 +329,9 @@ local function walk_from_home(zone, what)
     warn("[travel] g: this room doesn't allow home - walk out of it first.")
     return
   end
-  local home = player.get("home_vnum", "[travel] g:")
-  local cmd = home and player.get("home_cmd", "[travel] g:")
-  if not cmd then return end
-  if not M.rooms[home] then warn("[travel] g: home_vnum " .. home .. " isn't on the map."); return end
+  local h = player.get("home")
+  local home, cmd = h.vnum, h.cmd
+  if not M.rooms[home] then warn("[travel] g: home.vnum " .. home .. " isn't on the map."); return end
   local found, prev, how = T.search(home, function(x) return M.rooms[x].area == zone end)
   if not found then warn("[travel] g: no route from home to " .. what .. " on the map."); return end
   local chain, rooms = T.path(prev, how, found)
@@ -702,7 +702,7 @@ local function zone_choice(zone)
   return { text = area_label(zone), desc = "area " .. zone, zone = zone, what = "area " .. zone }
 end
 
--- T.go_then(v, cmds, what): to room v by the map, any route (home_cmd,
+-- T.go_then(v, cmds, what): to room v by the map, any route (home,
 -- exits, portals), as a walk (a home passed on the way does nothing of its
 -- own), then `cmds` once it arrives (at once if you're there). A walk that
 -- goes wrong never sends them: what it says is the news. For the runto
@@ -939,16 +939,13 @@ local function try_limited(zone, fallback)
   rune.send_raw(cmds[1])
 end
 
--- Home sent (g, qc) - your character's home_cmd ("home" with a manor,
--- else "recall") - and `extra` after it in the same send. False, after a
--- warning, when home_cmd isn't set
+-- Home sent (g, qc) - your character's home.cmd ("home" with a manor,
+-- else "recall") - and `extra` after it in the same send
 local rdbg = require("client.debug").topic("roomscript", "room scripts (A.on_room, the home chores): each arrival, what ran, what was hidden")
 function T.send_home(extra)
-  local cmd = player.get("home_cmd", "[travel] home:")
-  if not cmd then return false end
+  local cmd = player.get("home").cmd
   if rdbg.on then rdbg.log("home: sent " .. cmd .. (extra and (", " .. extra) or "")) end
   rune.send_raw(cmd .. (extra and ("\n" .. extra) or ""))
-  return true
 end
 
 -- One at a time: while something at home hides lines (a private zone

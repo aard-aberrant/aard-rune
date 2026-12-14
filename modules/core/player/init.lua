@@ -185,4 +185,23 @@ end, { name = "player_name" })
 
 require("client.alias").filler(P.fill)   -- {key} in /alias
 
+-- home = { cmd = "home" or "recall", vnum = the room it lands in }: required.
+-- Checked at each login and /reload; missing or incomplete, loudly - a red
+-- line and a crit alert (red, a beep, a notification). Its readers (travel,
+-- moons, bcc, a manor script) don't check: without it they fail
+local function check_home()
+  local h = P.get("home")
+  if type(h) == "table" and type(h.cmd) == "string" and h.cmd ~= "" and type(h.vnum) == "number" then return end
+  local msg = "[player] no home = { cmd = \"home\" or \"recall\", vnum = <the room it lands in> } in private/playerdata/characters/"
+    .. (name() or "<name>") .. "/character.lua - g, qc and routes fail until it's set; /reload after."
+  local function say()
+    util.err(msg)
+    local alerts = package.loaded["client.alerts"]
+    if type(alerts) == "table" then alerts.alert("crit", 60, "HOME", "home isn't set in character.lua - see the main pane")
+    else util.notify("HOME: home isn't set in character.lua") end
+  end
+  if showing then say() else rune.timer.after(SHOW_AFTER, say) end
+end
+game.on_login(check_home)
+
 return P

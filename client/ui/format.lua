@@ -23,9 +23,10 @@ function F.commas(v)
   return sign .. int:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
--- 2512345 -> "2.5M", 15400 -> "15K" (client/ui/process.lua's round: a number cut
--- to what this shows)
+-- 1234567890 -> "1.23B", 2512345 -> "2.5M", 15400 -> "15K" (client/ui/process.lua's
+-- round: a number cut to what this shows)
 function F.short(n)
+  if n >= 1000000000 then return fmt("%.2fB", floor(n / 10000000) / 100) end
   if n >= 1000000 then return fmt("%.1fM", floor(n / 100000) / 10) end
   if n >= 1000 then return floor(n / 1000) .. "K" end
   return tostring(n)
