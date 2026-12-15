@@ -1,6 +1,6 @@
 -- panel:banner { source, style, band, missing, missing_style, x, y }
--- A line of text centered on a band, cut to the width (an odd column over
--- on the right). The text may carry the game's own colors: its resets
+-- A line of text on a band, centered on the whole line (a widget before it,
+-- like INV, counts), cut to the width (an odd column over on the right). The text may carry the game's own colors: its resets
 -- (ESC[0m, ESC[0;37m) would end the band and the style, so they're put
 -- back after each one, then the game's color.
 --   source: a data name (the text), or two: { on, text } - on false shows
@@ -33,7 +33,8 @@ return screen.add_widget("banner", function(panel, t)
     process = function(on, v) if on == false then return false end return v end
   end
   local function on_of(c) local s = c(); return s and s.on or "" end
-  return panel:widget { source = src, process = process, w = "*", x = t.x, y = t.y,
+  local me
+  me = panel:widget { source = src, process = process, w = "*", x = t.x, y = t.y,
     format = function(v, wd)
       if v == nil or v == "" or (v == false and not missing) then return nil end
       local b = on_of(band)
@@ -46,7 +47,12 @@ return screen.add_widget("banner", function(panel, t)
       end
       local s = colors.crop(text, wd)
       local gap = wd - colors.width(s)
-      local left = floor(gap / 2)
+      -- centered on the whole line: what's before the banner (me.col, set
+      -- by the line's redraw) counts, so the text sits mid-line; too long
+      -- for that, it starts at the banner's left edge
+      local left = floor((gap - (me.col or 0)) / 2)
+      if left < 0 then left = 0 end
       return b .. rep(" ", left) .. s .. b .. rep(" ", gap - left) .. RESET
     end }
+  return me
 end)

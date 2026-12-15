@@ -39,9 +39,9 @@ local G = view.provides("aard.group", "your group, from GMCP group", {
 })
 G.set("group.following", following)
 
--- debug group: each group message's fields but the member list, and the
--- first member's info fields - what the game sends
-local dbg = require("client.debug").topic("group", "each GMCP group message's fields (not the members)")
+-- debug group: each group message's fields but the member list, then one
+-- line per member with all its fields - what the game sends
+local dbg = require("client.debug").topic("group", "each GMCP group message's fields, and every member's")
 local function dump(d)
   local keys = {}
   for k, v in pairs(d) do
@@ -49,13 +49,14 @@ local function dump(d)
   end
   table.sort(keys)
   dbg.log("group: " .. table.concat(keys, " "))
-  local m = type(d.members) == "table" and d.members[1]
-  if type(m) == "table" then
-    local f = {}
-    for k, v in pairs(m) do if k ~= "info" then f[#f + 1] = tostring(k) .. "=" .. tostring(v) end end
-    for k, v in pairs(type(m.info) == "table" and m.info or {}) do f[#f + 1] = "info." .. tostring(k) .. "=" .. tostring(v) end
-    table.sort(f)
-    dbg.log("member 1: " .. table.concat(f, " "))
+  for i, m in ipairs(type(d.members) == "table" and d.members or {}) do
+    if type(m) == "table" then
+      local f = {}
+      for k, v in pairs(m) do if k ~= "info" then f[#f + 1] = tostring(k) .. "=" .. tostring(v) end end
+      for k, v in pairs(type(m.info) == "table" and m.info or {}) do f[#f + 1] = "info." .. tostring(k) .. "=" .. tostring(v) end
+      table.sort(f)
+      dbg.log("member " .. i .. ": " .. table.concat(f, " "))
+    end
   end
 end
 

@@ -154,17 +154,38 @@ function colors.uncolor(s)
   return (s:gsub("@x%d%d?%d?", ""):gsub("@(.)", function(c) return c == "@" and "@" or "" end))
 end
 
+-- Aardwolf's 15 color codes and the terminal codes the game sends for
+-- them (help color, and a raw log of each in a gtell). @x123 is 38;5;123.
+-- One table each way: ANSI_AARD is built from AARD, so they always agree
+local AARD = {
+  r = "0;31", g = "0;32", y = "0;33", b = "0;34", m = "0;35", c = "0;36", w = "0;37",
+  R = "1;31", G = "1;32", Y = "1;33", B = "1;34", M = "1;35", C = "1;36", W = "1;37",
+  D = "1;30",
+}
+local ANSI_AARD = {}
+for k, v in pairs(AARD) do ANSI_AARD[v] = k end
+
 -- Aardwolf's color codes made terminal colors, to show text as the game
--- will: @r..@w dark (31-37), @R..@W bright (91-97), @D dark gray, @x123
--- the 256-color one, @@ a plain @. Anything else is left as it is
-local AARD = { r = 31, g = 32, y = 33, b = 34, m = 35, c = 36, w = 37,
-               R = 91, G = 92, Y = 93, B = 94, M = 95, C = 96, W = 97, D = 90 }
+-- will: @@ a plain @, @x123 the 256-color one. Anything else is left as it is
 function colors.aard_ansi(s)
-  s = s:gsub("@x(%d%d?%d?)", ESC .. "38;5;%1m"):gsub("@(.)", function(c)
-    if c == "@" then return "@" end
-    return AARD[c] and (ESC .. AARD[c] .. "m") or nil
+  s = s:gsub("@([@%a])(%d?%d?%d?)", function(c, n)
+    if c == "@" then return "@" .. n end
+    if c == "x" then return n ~= "" and (ESC .. "38;5;" .. n .. "m") or nil end
+    return AARD[c] and (ESC .. AARD[c] .. "m" .. n) or nil
   end)
   return s .. RESET
+end
+
+-- Terminal colors made Aardwolf's color codes, to send colored text back to
+-- the game (the reverse of aard_ansi): a plain @ becomes @@, 38;5;N @xN,
+-- the game's 15 their letter; a reset or any other code is dropped
+function colors.ansi_aard(s)
+  return (s:gsub("@", "@@"):gsub("\27%[([%d;]*)m", function(p)
+    local n = p:match("^38;5;(%d+)$")
+    if n then return "@x" .. n end
+    local c = ANSI_AARD[p]
+    return c and ("@" .. c) or ""
+  end))
 end
 
 -- The last color code in a raw line, or nil if it has none

@@ -50,6 +50,17 @@ return {
     brew   = { inco = "incomplete healing" },
     scribe = { inco = "incomplete healing" },
   },
+  -- inviter: all optional. phrase: the tell that asks for an invite;
+  -- prefix: starts each message sent for you; levels: all, trusted or
+  -- leader per command (defaults: invite/cancel all, flag/leader/rename
+  -- trusted, kick leader). The trusted list and blacklist are kept by
+  -- inviter trusted|blacklist add|remove <name>, in
+  -- private/moduledata/inviter/lists.lua
+  inviter = {
+    phrase = "invite",
+    prefix = "[Inviter] ",
+    levels = { kick = "trusted" },
+  },
   -- spup: the room sessions are held in, and how the gossips name it (the
   -- game's color codes; back to cyan, @c, after it either way)
   spup = { room = 12345, where = "the @r-=Clan=-@c clan hall (n u from recall)" },

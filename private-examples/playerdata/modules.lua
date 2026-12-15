@@ -39,6 +39,7 @@ return {
     "batch",      -- batch brew / scribe
     "defer",      -- defer: commands held for the fight's end
     "grep",       -- grep: only the output lines that match
+    "inviter",    -- inviter: group invites by tell, group commands by gtell (while you lead)
     "areas.blackclaw",   -- bcc find (the fight helper loads in the crag)
     "areas.soh",         -- soh mob keywords
   },

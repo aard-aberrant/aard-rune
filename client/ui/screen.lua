@@ -1013,7 +1013,7 @@ local function redraw_line(line, now, cols, rows)
     local wd = ws[k]
     local wn = wd.w
     local star = wn == "*"
-    if star then wn = math.max((cols or 0) - col, 0) end
+    if star then wn = math.max((cols or 0) - col, 0); wd.col = col end   -- (col: where it starts - banner centers on the line)
     if wd.kind == "box" then
       if wd.dirty or wd.stale then
         wd.dirty, wd.stale = false, false
