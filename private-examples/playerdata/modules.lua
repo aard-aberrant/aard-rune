@@ -38,6 +38,7 @@ return {
     "pnotes",     -- notes on players
     "batch",      -- batch brew / scribe
     "defer",      -- defer: commands held for the fight's end
+    "grep",       -- grep: only the output lines that match
     "areas.blackclaw",   -- bcc find (the fight helper loads in the crag)
     "areas.soh",         -- soh mob keywords
   },
