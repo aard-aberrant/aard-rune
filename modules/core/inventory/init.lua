@@ -2,7 +2,7 @@
 -- only the reply's shape. A hidden "invdata <id>" (the container's id:
 -- invdata wants the id, not a keyword - seen in a log). The reply is
 -- {invdata <id>}, one row per item (id,flags,name,level,type,unique,wearloc,timer - no stacks), {/invdata}
--- (util.block reads it). Used by batch and restock.
+-- (util.block reads it). Used by batch and manorwoods restock.
 --   inventory.count(id, list, cb, who)
 --     list: what to count - each a word ("empty vial") or
 --     { key = <word>, name = <exact name> }. A row counts for the first

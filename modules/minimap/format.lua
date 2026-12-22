@@ -19,7 +19,28 @@ local M = {}
 -- zone | vnum, in yellow
 function M.header(h) if h then return T.header(h) end end
 
--- The note, wrapped to the width, at most MAP_NOTE lines, in cyan
+-- The room name on one row: the game's wrap undone (its line ends'
+-- spaces and the next line's leading ones, after the color carried onto
+-- it, out; one space between), and past the width cut to end in an
+-- ellipsis, in the name's color. None: a blank row
+local ELLIPSIS = "\226\128\166"   -- U+2026, one column
+local RESET = colors.RESET
+function M.name(name, w)
+  if not name then return nil end
+  if not name[1] then return "" end
+  local one = (name[1]:gsub("%s+$", ""))
+  for k = 2, #name do
+    local nxt = name[k]:gsub("^(\27%[[%d;]*m)%s+", "%1"):gsub("^%s+", "")
+    one = one .. " " .. nxt
+  end
+  if colors.width(one) <= w then return crop(one, w) end
+  one = crop(one, w - 1)
+  return one:sub(1, #one - #RESET) .. ELLIPSIS .. RESET
+end
+
+-- The note, wrapped to the width, at most MAP_NOTE lines, in cyan; always
+-- MAP_NOTE rows (blank ones for a short note or none), so the map below
+-- stays put
 function M.note(note, w)
   if not note then return nil end
   local out = {}
@@ -27,6 +48,7 @@ function M.note(note, w)
     if k > MAP_NOTE then break end
     out[k] = T.note(l)
   end
+  for k = #out + 1, MAP_NOTE do out[k] = "" end
   return concat(out, "\n")
 end
 

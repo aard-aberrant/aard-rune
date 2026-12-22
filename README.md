@@ -81,7 +81,7 @@ game's own tags wherever it can, and through its text only where those can't tel
 - **minimap**: the game's own map for your room; RUNNING during a run.
 - **affects**: your tracked affects, recoveries, what runs out next.
 - **comms**: channels and tells, out of the main output.
-- **status row 1**: timers and running measures: TCK (the tick), QST, POP
+- **status row 1**: timers and running measures: TCK (`TCK 22|06`: the seconds to the tick, then the game's hour, from `time`), QST, POP
   (repop), 3MN (moons), DPS, PUP, 2XP/2QP, and REC while `/log` is on.
 - **status row 2**: you: HP, MN, MV, alignment, level, TNL, autocast, then
   the enemy's health and name in a fight, else the target while one is

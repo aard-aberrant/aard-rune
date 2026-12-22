@@ -11,7 +11,8 @@
 --   spup resume   carry on after a pause for low mana
 --   spup          the phase, who's waiting, about how long until it's over
 --   spup test [off]  test mode, on at every load: the three gossips are
---                 only shown here, not sent (the channel is still toggled)
+--                 not sent, only shown in the comms pane as a real one
+--                 would look (the channel is still toggled)
 --   spn           spellup next: a fresh look; sitting: cast cancel (at most
 --                 CANCEL_MAX, until one of its three ending lines); then
 --                 spellup <name> and smile <name>
@@ -36,7 +37,9 @@
 -- The room and how the gossips name it are your character's spup section
 -- (modules/core/player), read at each spup on:
 --   spup = { room = 12345, where = "the @r-=Clan=-@c clan hall (n u from recall)" }
--- where: in the game's color codes; cyan (@c) after it either way.
+-- where: in the game's color codes; $C (back to the reader's gossip color)
+-- after it either way. Use $C inside it too, not a color, to go back to
+-- the gossip's own color.
 -- These gossips are the only channel messages a script here sends - only
 -- because you typed spup on.
 local util = require("client.util")
@@ -66,12 +69,24 @@ local function mana_pct()
 end
 
 -- A gossip, with Aardwolf's color codes (colors.aard: bright yellow,
--- bright green, dark red, back to white - a guess that white is what
--- follows in a gossip). Test mode shows it in those colors
+-- bright green, dark red, and $C, back to the channel's color as each
+-- reader has set it).
+-- Test mode: not sent; shown in the comms pane through the comms module's
+-- own path (time stamp, /copy comms, an open /log), as close as can be to
+-- the real one. Two guesses, neither seen in a raw gossip: the game's
+-- frame (TEST_FRAME) and your gossip color (TEST_CHAN: cyan, what this
+-- code used for gossip's own color before $C). A real gossip seen with
+-- /debug gmcp comm.channel would settle both. A short note in the main
+-- output says it wasn't sent. Cost: one comms line per test gossip
 local A = colors.aard
+local comms = require("modules.comms")   -- test mode: the comms pane
+local TEST_FRAME, TEST_CHAN = "You gossip '%s'", "@c"
+local TEST_TAG = "@RTEST "   -- in front of each test line, bright red: not a real gossip
 local function gossip(msg)
-  if test then say("[spup test] would gossip: "); rune.echo("  " .. colors.aard_ansi(msg))
-  else rune.send_raw("gossip " .. msg) end
+  if not test then rune.send_raw("gossip " .. msg); return end
+  local shown = TEST_FRAME:format((msg:gsub("%$C", TEST_CHAN)))
+  say("[spup test] gossip not sent: shown in the comms pane.")
+  comms.show(colors.aard_ansi(TEST_TAG .. TEST_CHAN .. shown))
 end
 
 -- A session timer: cancelled when the session ends (or a new one starts)
@@ -281,8 +296,8 @@ end
 local function check_last()
   if S.phase ~= "run" then return end
   if idle() then
-    gossip("Last call for spellups in " .. S.where .. A.cyan .. ". I don't know you're here if you don't smile at me ('"
-      .. A.bright_green .. "smile " .. me() .. A.cyan .. "').")
+    gossip("Last call for spellups in " .. S.where .. A.chan .. ". I don't know you're here if you don't smile at me ('"
+      .. A.bright_green .. "smile " .. me() .. A.chan .. "').")
     S.phase = "last"
     at(30, check_done)
   else
@@ -295,8 +310,8 @@ local function open()
   S.phase = "run"
   local h = tonumber(os.date("!%H", os.time() - 5 * 3600))
   S.tod = (h >= 2 and h < 12) and "morning" or (h >= 12 and h < 18) and "afternoon" or "evening"
-  gossip("Good " .. S.tod .. "! Spellups in " .. S.where .. A.cyan .. " for the next couple of minutes. "
-    .. "Sit for cancel, smile at me when ready. " .. A.bright_yellow .. "You MUST" .. A.cyan .. " '" .. A.bright_green .. "smile " .. me() .. A.cyan .. "'.")
+  gossip("Good " .. S.tod .. "! Spellups in " .. S.where .. A.chan .. " for the next couple of minutes. "
+    .. "Sit for cancel, smile at me when ready. " .. A.bright_yellow .. "You MUST" .. A.chan .. " '" .. A.bright_green .. "smile " .. me() .. A.chan .. "'.")
   at(120, check_last)
   drain()
 end

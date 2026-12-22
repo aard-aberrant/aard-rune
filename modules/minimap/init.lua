@@ -11,10 +11,10 @@
 --                 name: every line before the first whitespace-only one
 --                   (the game wraps a long name onto a second line, then
 --                   sends blank lines)
---                 map: the rest as sent, its own blank lines too, at most
---                   the pane's rows (screen.size). The game keeps your # on the same row
---                   and column every time (84 of 88 blocks in a /log
---                   capture), so nothing is shifted or trimmed
+--                 map: the rest as sent, its own blank lines too, moved
+--                   so your # is on the map area's middle row (build_map):
+--                   rows above that cut, blank ones added when there are
+--                   too few; at most the pane's rows (screen.size)
 --                 exits: the [ Exits: ... ] line
 --   map.word    RUNNING / FIGHTING / DARKNESS in place of the map; nil: the map
 -- The room's note (map.note) is modules/map's; a bare map is this module's
@@ -81,6 +81,18 @@ local function show_word(word)
   V.publish()
 end
 
+-- debug minimap: the run check, in the order things come - each state
+-- change, each map block (its room name) and each room.info with the
+-- state then and what it drew (map or RUNNING). Made to check state 12
+-- (the header note); kept for when the minimap looks wrong
+local dbg = require("client.debug").topic("minimap", "the run check: state changes, map blocks, each room.info and what it drew")
+
+-- The map area: the pane's rows less MAP_ABOVE (the header, the name and
+-- the note's 2 rows) and MAP_BELOW (the exits line and the bottom row),
+-- from display/minimap.lua's layout: change them with it
+local MAP_ABOVE, MAP_BELOW = 4, 2
+local ME_CODE = colors.game.me .. "#"   -- your #: its color code, then it
+
 -- The map block, split once, at the block: the room name, the map and the
 -- exits row
 local function build_map()
@@ -107,7 +119,29 @@ local function build_map()
     last = last - 1
   end
   while last >= i and blank(lines[last]) do last = last - 1 end
-  -- the map as sent
+  -- the map, moved so your # is on the map area's middle row (16 rows:
+  -- 7 above it, 8 below). The game pads the map's top to keep your # on
+  -- one row, but counted from the block's top, name lines included, and
+  -- the name is shown on one row here (seen live: the dot a row higher
+  -- under 13103's 2-line name), so the map is placed by the # itself,
+  -- not by a count of blank lines. Rows above the start are cut (their
+  -- colors still carry on), blank ones added when the game sent too few.
+  -- No # (or the pane's size not known yet): the map as sent.
+  -- Cost: a plain find per row down to your #
+  local me
+  for k = i, last do
+    if lines[k].raw:find(ME_CODE, 1, true) then me = k; break end
+  end
+  local rows = screen.size("minimap")
+  if me and rows and rows > 0 then
+    local start = me - (math.floor((rows - MAP_ABOVE - MAP_BELOW + 1) / 2) - 1)
+    if start > i then
+      for k = i, start - 1 do carry = last_sgr(carry .. lines[k].raw) or carry end
+      i = start
+    else
+      for _ = 1, i - start do p.map[#p.map + 1] = "" end
+    end
+  end
   local H = max_rows()
   for k = i, last do
     if #p.map >= H then break end
@@ -125,11 +159,6 @@ local function show_map()
   V.publish()
 end
 
--- debug minimap: the run check, in the order things come - each state
--- change, each map block (its room name) and each room.info with the
--- state then and what it drew (map or RUNNING). Made to check state 12
--- (the header note); kept for when the minimap looks wrong
-local dbg = require("client.debug").topic("minimap", "the run check: state changes, map blocks, each room.info and what it drew")
 -- No redraw when the state leaves 12: run 10w's state went back before
 -- its map block came, so a redraw then showed the start room's map a moment.
 -- Run when aard.char's state changes, not on each char.status (two state

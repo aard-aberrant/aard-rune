@@ -184,6 +184,7 @@ end
 
 -- Core: always loaded - what nearly everything builds on
 include("modules.core.game")    -- GMCP state: you, the room, the fight
+include("modules.core.game.clock")  -- the game's hour (time, each tick), for TCK
 include("modules.core.player")  -- your player data (private/playerdata/)
 include("modules.core.tags")    -- the game's tag lines, hidden or cut out
 include("modules.core.areas")   -- the areas, and each one's script while you're in it

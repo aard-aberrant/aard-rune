@@ -62,8 +62,9 @@ return {
     levels = { kick = "trusted" },
   },
   -- spup: the room sessions are held in, and how the gossips name it (the
-  -- game's color codes; back to cyan, @c, after it either way)
-  spup = { room = 12345, where = "the @r-=Clan=-@c clan hall (n u from recall)" },
+  -- game's color codes; $C goes back to the reader's own gossip color, and
+  -- comes after it either way)
+  spup = { room = 12345, where = "the @r-=Clan=-$C clan hall (n u from recall)" },
 
   -- modules loaded for this character only (init.lua), after modules.lua's
   -- modules = { },

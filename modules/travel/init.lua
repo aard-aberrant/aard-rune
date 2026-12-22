@@ -1007,7 +1007,7 @@ local function home_routine()
   if T.walk_out(home_routine, "[travel] g") then return end
   T.send_home()
 end
-T.home = home_routine   -- g, for other modules (restock's way back)
+T.home = home_routine   -- g, for other modules
 
 -- To one of `zones`, the nearest (a picker if several reach): one zone's
 -- limited portal first; no route on the map: home and the game's runto

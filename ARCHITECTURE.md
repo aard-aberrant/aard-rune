@@ -51,7 +51,7 @@ client/ui/             colors  theme  view  screen  widget  pin  process  format
 client/ui/templates/   value  tenths  timer  countdown  text  indicator  banner  block  barchart
 modules/core/   always loaded: game  player  tags  areas (the areas' data and
                 lookups, and the zone loader)  invmon (what you wear)  inventory
-                (counting a container's items); game/widgets/: TCK  HP  MN  MV
+                (counting a container's items); game/widgets/: TCK (ss|hh)  HP  MN  MV
                 ALN  LVL  TNL, your state, the enemy
 modules/<name>/ loaded from your list (private/playerdata/modules.lua): init.lua, +
                 widgets/ (one file a widget), process.lua and format.lua for

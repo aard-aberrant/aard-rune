@@ -131,7 +131,8 @@ colors.game = {
 
 -- Aardwolf's own color codes, for text we send to the game (gossip)
 colors.aard = {
-  red = "@r", bright_green = "@G", bright_yellow = "@Y", cyan = "@c",   -- cyan: back to gossip's own color
+  red = "@r", bright_green = "@G", bright_yellow = "@Y",
+  chan = "$C",   -- back to the channel's own color, whatever the reader has set it to
 }
 
 -- Helpers -----------------------------------------------------------------
@@ -166,8 +167,11 @@ local ANSI_AARD = {}
 for k, v in pairs(AARD) do ANSI_AARD[v] = k end
 
 -- Aardwolf's color codes made terminal colors, to show text as the game
--- will: @@ a plain @, @x123 the 256-color one. Anything else is left as it is
+-- will: @@ a plain @, @x123 the 256-color one, $C (the channel's own
+-- color, each reader's choice, so not known here) the terminal's default.
+-- Anything else is left as it is
 function colors.aard_ansi(s)
+  s = s:gsub("%$C", RESET)
   s = s:gsub("@([@%a])(%d?%d?%d?)", function(c, n)
     if c == "@" then return "@" .. n end
     if c == "x" then return n ~= "" and (ESC .. "38;5;" .. n .. "m") or nil end

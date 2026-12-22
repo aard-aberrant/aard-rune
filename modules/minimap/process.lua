@@ -16,16 +16,18 @@ function P.header(zone, num, word, block)
   return head
 end
 
--- The room name's rows (source: map.block, map.word)
+-- The room name's rows (source: map.block, map.word): while a map is up,
+-- even none (the name's row is kept, so the map never moves)
 function P.name(block, word)
   block = shown(block, word)
-  return block and block.name[1] and block.name or nil
+  return block and block.name or nil
 end
 
--- The room's note (source: map.note, map.word, map.block)
+-- The room's note, "" for none (source: map.note, map.word, map.block):
+-- while a map is up, so its rows are kept
 function P.note(note, word, block)
-  if word or not block or note == "" then return nil end
-  return note
+  if word or not block then return nil end
+  return note or ""
 end
 
 -- The map block, while it has rows (source: map.block, map.word)

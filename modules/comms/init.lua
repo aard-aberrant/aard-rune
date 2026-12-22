@@ -151,4 +151,7 @@ end, { name = "comms_finger", gag = true, span = { to = "^-+$", max = 40 } })
 
 return {
   after_finger = function(fn) after[#after + 1] = fn end,
+  -- show(line): a line into the comms pane by the same path as a channel
+  -- message (time stamp, /copy comms, an open /log); spup's test mode
+  show = chat,
 }

@@ -3,7 +3,7 @@
 -- in its module (modules/<module>/widgets/<name>.lua) that knows its data,
 -- its label and its width, never where it goes. This file decides the
 -- order and the gaps:
---   row 1: TCK QST POP 3MN DPS PUP 2XP 2QP; REC at the right end
+--   row 1: TCK (ss|hh) QST POP 3MN DPS PUP 2XP 2QP; REC at the right end
 --   row 2: HP MN MV ALN LVL TNL | AC AOE, the focus spot; WLK SCR right
 -- A gap given here (before, after) is drawn only while its widget shows
 -- something; fill() is one that always shows. A widget whose module isn't
