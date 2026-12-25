@@ -40,6 +40,13 @@ local OFFHAND = 25   -- wear would wield it in the main hand: dual instead
 -- Your character's sets (characters/<name>/eqsets.lua), read at use: a
 -- fresh start doesn't know who you are until login
 local function sets() return player.mine("eqsets") end
+-- true, after the error line, if that file is broken: the sets aren't
+-- known, and a save would write over it
+local function sets_broken()
+  local err = player.mine_broken("eqsets")
+  if err then util.err("[eq] " .. err) end
+  return err ~= nil
+end
 
 -- The set for `want` (a name, a level, or "" for yours) and its key
 local function pick(want)
@@ -93,6 +100,7 @@ end
 -- eqwear -----------------------------------------------------------------
 
 rune.alias.exact("eqwear", function(args)
+  if sets_broken() then return end
   local want = util.trim(args):lower()
   local set, key = pick(want)
   if not set then no_set("eqwear", want); return end
@@ -156,6 +164,7 @@ end
 
 -- eqsave [level | name]: what you wear now, as that set (default: your level)
 rune.alias.exact("eqsave", function(args)
+  if sets_broken() then return end
   local want = util.trim(args):lower()
   if want == "" then want = tostring(game.level or "") end
   if not want:match("^[a-z0-9_-]+$") then
@@ -184,6 +193,7 @@ end)
 
 -- eqcheck [level | name]: the set's pieces you aren't wearing
 rune.alias.exact("eqcheck", function(args)
+  if sets_broken() then return end
   local want = util.trim(args):lower()
   local set, key = pick(want)
   if not set then no_set("eqcheck", want); return end
@@ -203,6 +213,7 @@ end)
 -- eqsets: the sets, the one for your level marked. eqsets <set>: its items.
 -- eqsets del <set>: removes it
 rune.alias.exact("eqsets", function(args)
+  if sets_broken() then return end
   local a, b = util.trim(args):lower():match("^(%S*)%s*(.-)$")
   if a == "del" then
     local key = tonumber(b) or b

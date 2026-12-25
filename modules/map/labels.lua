@@ -5,17 +5,33 @@
 --   map edit unlabel <word>   take a label off it
 --   map labels                every label, its rooms and their areas
 --   M.save_labels()           write the file (map edit's editor)
+-- A broken file: the map loads without labels, M.labels_err says why (a red
+-- line and a crit alert at load), and nothing changes a label or writes the
+-- file until it's fixed and /reload.
+--   M.labels_broken()         true, after the error line, if the file is broken
 
 local util = require("client.util")
 local M = require("modules.map.store")
 
 local FILE = util.moduledata("map") .. "/labels.lua"
 -- none yet: no labels (map edit label writes the file)
-local f = io.open(FILE, "r")
-if f then f:close() end
-M.labels = f and util.load_data(FILE) or {}
+local ok, t = pcall(util.own_data, FILE, "[map] labels")
+M.labels = ok and t or {}
+M.labels_err = not ok and t or nil
+if M.labels_err then
+  rune.timer.after(3, function()   -- the main pane is cleared while loading
+    util.err(M.labels_err)
+    local alerts = package.loaded["client.alerts"]
+    if type(alerts) == "table" then alerts.alert("crit", 30, "LABELS", "room labels not loaded - see the main pane") end
+  end)
+end
+function M.labels_broken()
+  if M.labels_err then util.err(M.labels_err) end
+  return M.labels_err ~= nil
+end
 
 function M.save_labels()
+  if M.labels_broken() then return false end
   local names = {}
   for name in pairs(M.labels) do names[#names + 1] = name end
   table.sort(names)
@@ -31,6 +47,7 @@ function M.save_labels()
 end
 
 function M.label(args)
+  if M.labels_broken() then return end
   local name = util.trim(args):lower()
   if name == "" or name:find("%s") then util.warn("[map] map edit label <one word>"); return end
   local v = M.here_or_ask()
@@ -45,6 +62,7 @@ function M.label(args)
 end
 
 function M.unlabel(args)
+  if M.labels_broken() then return end
   local name = util.trim(args):lower()
   if name == "" then util.warn("[map] map edit unlabel <label>"); return end
   local v = M.here_or_ask()
@@ -62,6 +80,7 @@ function M.unlabel(args)
 end
 
 function M.list_labels()
+  if M.labels_broken() then return end
   local names = {}
   for name in pairs(M.labels) do names[#names + 1] = name end
   table.sort(names)

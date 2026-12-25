@@ -15,7 +15,7 @@ local areas = require("modules.core.areas")   -- same_area, add_mob_keyword
 
 local say, warn = util.say, util.warn
 local FILE = util.private .. "/areas/soh/keywords.lua"
-local kw = util.load_data(FILE) or {}
+local kw = util.own_data(FILE, "[soh]", { "soh" })
 
 local function short(name)
   return (util.trim(name):lower():match("(%S+)$")) or ""

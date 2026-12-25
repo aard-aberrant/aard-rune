@@ -50,7 +50,7 @@ local cur_dead = false
 local picked = false   -- cur chosen by auto_pick, not yet by cn
 local auto_pick       -- (below, at cn)
 local skipped = {}    -- mob names cn next passed over
-local queue = {}      -- per cp check not answered yet: true = hide its reply
+local due             -- the cp checks not answered yet (util.replies, below)
 local hiding = false  -- the reply being read is ours
 local notes_until = 0 -- a hidden reply's notes are hidden until then
 local reply_until = 0 -- a typed cp command's reply is read until then
@@ -89,15 +89,24 @@ local resync = util.slot()   -- the reply window's end
 local function sync()
   local now = os.time()
   local until_ = math.max(notes_until, reply_until)
-  reply_trig.set(#queue > 0 or reading or hiding or now <= until_)
+  reply_trig.set(due.first() or reading or hiding or now <= until_)
   live_trig.set(on_cp)
-  if #queue == 0 and now <= until_ then   -- off again once the window ends
+  if not due.first() and now <= until_ then   -- off again once the window ends
     resync.start(until_ - now + 1, sync)
   end
 end
 
+-- A disconnect: no reply to come, nor the rest of one being read
+due = util.replies(function()
+  reading, hiding, notes_until, reply_until = false, false, 0, 0
+  sync()
+end)
+
 -- A reply's first line: is it ours?
-local function reply_starts() hiding = table.remove(queue, 1) == true end
+local function reply_starts()
+  local r = due.take()
+  hiding = r ~= nil and r.hide
+end
 util.hider(function() return hiding end)
 
 local hide = util.hide
@@ -171,7 +180,10 @@ end
 local FAR = 1e6   -- no route on the map: last
 local entry = {}  -- zone -> the room the distances from it start at
 -- One search from room `from`: zone -> steps to its nearest room, for the
--- zones in `want`; the room each is first reached at into entry, if unset
+-- zones in `want`; the room each is first reached at into entry, if unset.
+-- One it can't reach is FAR, so its row is whole and isn't measured again -
+-- but not when it reaches none (a room with no links): those stay unknown,
+-- for the next measure
 local function steps_from(from, want)
   local got, left = {}, 0
   for _ in pairs(want) do left = left + 1 end
@@ -183,6 +195,9 @@ local function steps_from(from, want)
     return left == 0
   end)
   for z, v in pairs(first) do got[z] = d[v]; entry[z] = entry[z] or v end
+  if next(first) then
+    for z in pairs(want) do got[z] = got[z] or FAR end
+  end
   return got
 end
 -- Every area of the list measured, and the one you're in (fight's end)
@@ -472,7 +487,7 @@ reply("^(Note: Dead means |You cannot take another campaign |Wait time will be r
     -- Hidden in our reply wherever they fall: inside the list, after the
     -- time line, or before the list starts (the next reply due is ours) -
     -- seen live, the Dead note showed before the time line
-    if hiding or os.time() <= notes_until or (not reading and queue[1] == true) then
+    if hiding or os.time() <= notes_until or (not reading and due.hides()) then
       return hide(ctx)
     end
   end, "cp_notes")
@@ -510,7 +525,7 @@ end, "cp_started", "contains")
 reply("You are already on an active campaign!", started, "cp_on_already", "exact")
 
 function check_quietly()
-  queue[#queue + 1] = true
+  due.add(true)
   sync()
   rune.send_raw("cp check")
 end
@@ -520,7 +535,7 @@ end
 local function typed(cmd)
   return function(args)
     args = util.trim(args)
-    if args:match("^ch") then queue[#queue + 1] = false
+    if args:match("^ch") then due.add(false)
     else reply_until = os.time() + REPLY_WAIT end
     sync()
     rune.send_raw(args ~= "" and (cmd .. " " .. args) or cmd)

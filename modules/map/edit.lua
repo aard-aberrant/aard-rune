@@ -41,6 +41,7 @@ function M.unlink(dir)
     return "map exit unlink <exit>: no exit \"" .. dir .. "\" from this room on the map.", false
   end
   r.exits[dir] = nil
+  M.exits_changed()
   M.dirty = true
   return "[map] removed exit " .. dir .. " from room " .. M.here .. " - walking it again lets GMCP add the real one.", true
 end
@@ -60,6 +61,7 @@ function M.avoid(dir, on)
     return "[map] exit " .. dir .. " from room " .. M.here .. (on and " is avoided already." or " isn't avoided."), true
   end
   e.flags = flags
+  M.exits_changed()
   M.dirty = true
   return "[map] exit " .. dir .. " from room " .. M.here .. (on and " avoided - routes won't take it." or " no longer avoided."), true
 end
@@ -82,6 +84,7 @@ function M.set_exit(from, name, to, cmds)
   local old = r.exits[name]
   local flags = old and old.to == to and old.flags or ""
   r.exits[name] = { to = to, flags = flags, cmds = cmds }
+  M.exits_changed()
   M.dirty = true
   return string.format("[map] exit \"%s\" from room %d to %d (%s)%s %s.", name, from, to,
     colors.strip(M.rooms[to].name), cmds ~= "" and (" sends " .. cmds) or "",
@@ -456,6 +459,10 @@ function M.edit()
     util.warn("[map] map edit: nothing changed - norecall, noportal, note, labels and exits: must all be there.")
     return
   end
+  if got.labels[1] and M.labels_broken() then
+    util.warn("[map] map edit: nothing changed - leave labels: empty until the labels file is fixed.")
+    return
+  end
 
   -- Apply what changed
   local said = {}
@@ -505,6 +512,7 @@ function M.edit()
     elseif a.to ~= b.to or a.cmds ~= b.cmds or a.flags ~= b.flags then said[#said + 1] = "exit " .. name .. " changed" end
   end
   r.exits = exits
+  M.exits_changed()
   if not said[1] then util.say("[map] no change."); return end
   M.dirty = true
   util.say("[map] room " .. v .. ": " .. table.concat(said, "; ") .. ".")

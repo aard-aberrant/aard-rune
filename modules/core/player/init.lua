@@ -26,6 +26,10 @@
 --                            (client/alias's filler)
 --   player.data(file)        playerdata/<file>.lua's table, read once; missing or
 --                            broken: {}, and said once (below)
+--   player.broken(file)      why playerdata/<file>.lua is there but can't be
+--                            read, or nil. A module that rewrites one refuses
+--                            while it's broken (eq)
+--   player.mine_broken(file) the same for characters/<name>/<file>.lua
 --   player.mine(file)        characters/<name>/<file>.lua's, the same way; {}
 --                            (not kept) before the character is known - a
 --                            fresh start before login: read it at use
@@ -49,35 +53,36 @@ local function path(file) return DIR .. file .. ".lua" end
 -- gets {} and does without
 local SHOW_AFTER = 3
 local showing, waiting = false, {}
-local function problem(msg)
-  if showing then util.warn(msg) else waiting[#waiting + 1] = msg end
+local function problem(msg, show)   -- show: util.warn or util.err
+  if showing then show(msg) else waiting[#waiting + 1] = { msg, show } end
 end
 rune.timer.after(SHOW_AFTER, function()
   showing = true
-  for _, msg in ipairs(waiting) do util.warn(msg) end
+  for _, w in ipairs(waiting) do w[2](w[1]) end
   waiting = {}
 end)
 
 local loaded = {}
+local broken = {}   -- file -> why it can't be read
+function P.broken(file)
+  P.data(file)
+  return broken[file]
+end
 -- example: the private-examples file to name when it's missing (default file)
 function P.data(file, example)
   local t = loaded[file]
   if t then return t end
   local full, shown = path(file), "private/playerdata/" .. file .. ".lua"
-  local f = io.open(full, "r")
-  if not f then
+  local err, missing
+  t, err, missing = util.read_data(full)
+  if missing then
     problem("[player] " .. shown .. " is missing - private-examples/playerdata/"
-      .. (example or file) .. ".lua is a start.")
-    t = {}
-  else
-    f:close()
-    local ok, v = pcall(dofile, full)
-    if ok and type(v) == "table" then t = v
-    else
-      problem("[player] can't load " .. shown .. ": " .. (ok and "it doesn't return a table" or tostring(v)))
-      t = {}
-    end
+      .. (example or file) .. ".lua is a start.", util.warn)
+  elseif not t then
+    broken[file] = "[player] can't load " .. shown .. ": " .. err .. " - fix it, then /reload."
+    problem(broken[file], util.err)
   end
+  t = t or {}
   loaded[file] = t
   return t
 end
@@ -104,6 +109,12 @@ function P.mine(file)
   end
   return t
 end
+function P.mine_broken(file)
+  local n = name()
+  if not n then return nil end
+  P.mine(file)
+  return broken["characters/" .. n .. "/" .. file]
+end
 function P.mine_path(file)
   local n = name()
   return n and path("characters/" .. n .. "/" .. file) or nil
@@ -118,7 +129,8 @@ function P.get(key, who)
   local s = section()
   local v = s and s[key]
   if v == nil and who then
-    local n = name()
+    local n, err = name(), P.mine_broken("character")
+    if err then util.err(who .. " no " .. key .. ": " .. err); return nil end
     util.warn(who .. " no " .. key .. (n and (" in private/playerdata/characters/" .. n .. "/character.lua.")
       or " - not logged in yet."))
   end
@@ -192,7 +204,8 @@ require("client.alias").filler(P.fill)   -- {key} in /alias
 local function check_home()
   local h = P.get("home")
   if type(h) == "table" and type(h.cmd) == "string" and h.cmd ~= "" and type(h.vnum) == "number" then return end
-  local msg = "[player] no home = { cmd = \"home\" or \"recall\", vnum = <the room it lands in> } in private/playerdata/characters/"
+  local err = P.mine_broken("character")
+  local msg = err and ("[player] no home: " .. err) or "[player] no home = { cmd = \"home\" or \"recall\", vnum = <the room it lands in> } in private/playerdata/characters/"
     .. (name() or "<name>") .. "/character.lua - g, qc and routes fail until it's set; /reload after."
   local function say()
     util.err(msg)

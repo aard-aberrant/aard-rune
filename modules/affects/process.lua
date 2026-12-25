@@ -15,8 +15,12 @@ local NEVER = math.huge
 local P = {}
 
 -- private/playerdata/affects.lua: the tracked affects, recoveries, totem
--- icons ... Read here once; init.lua and format.lua use P.cfg
-local CFG = require("modules.core.player").data("affects")
+-- icons ... Read here once; init.lua and format.lua use P.cfg. Broken: an
+-- error, so affects don't load
+local player = require("modules.core.player")
+local err = player.broken("affects")
+if err then error(err, 0) end
+local CFG = player.data("affects")
 CFG.track = CFG.track or {}   -- a file without it: nothing tracked
 P.cfg = CFG
 local BAD_EXTRA = CFG.bad_extra or {}

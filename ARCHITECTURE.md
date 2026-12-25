@@ -192,7 +192,7 @@ benchmarks of this config (the note is also in `client/util.lua`):
     on only while the reply is out, with a 10 s timeout (eq's eqdata,
     `modules/core/inventory/init.lua`'s container counts);
   - readers built inline do the same where a reply has no tags or another
-    shape (spup, a maze's exits, travel's `where`, the home chores).
+    shape (spup, a maze's exits, core's `where`, the home chores).
 - **Measure, don't guess:** time a change before keeping it - `/profile`
   live, or a benchmark of the trigger patterns against real /log files.
   Measured: 50 permanent triggers, ~0.9 µs a line
@@ -211,10 +211,13 @@ benchmarks of this config (the note is also in `client/util.lua`):
 showing it: `slist`, `totem`, `where`, `exits`, `cp check`, `weather`,
 `eqdata`, `invdata`. The tagged ones (`eqdata`, `invdata`) go through
 `util.block`, one reply at a time per kind (a second ask while one is out is
-refused with a warning). The others each keep a FIFO queue of what it sent (`true` means hidden, `false`
-means typed by you and shown), so a typed command and a hidden one waiting in
-the game's queue can't be confused. A reply's triggers are switched on only
-while one is expected, and a timeout empties the queue if no reply comes.
+refused with a warning). `slist`, `totem`, `where`, `cp check` and `weather`
+each keep a queue of what was sent, from `util.replies(on_drop)`: each reply
+takes the first, marked hidden (ours) or shown (typed by you), so a typed
+command and a hidden one waiting in the game's queue can't be confused. A
+disconnect clears every queue and calls each `on_drop`: a reply left due would
+hide the next one you ask for. A reply's triggers are switched on only while
+one is expected. `game.defer` drops what it holds at a disconnect too.
 `util.eat_blanks` hides the blank lines the game sends after a hidden reply.
 
 **No stray blank lines.** Anything that hides lines must not leave a blank or
@@ -432,14 +435,26 @@ own zones live only in `private/areas/`.
   own data in `areas/<zone>/`). Anything about you - your characters, items, home,
   portals, notes, labels, the map with its notes, your login - goes in
   `private/` (`util.private`), which git ignores; `private-examples/` shows
-  each file's shape. Nothing makes `private/`: a missing file reads as empty
-  (the map: an error, then no map).
-- Data files (shared and in `private/`) are plain Lua tables loaded with
-  `util.load_data`. Some are hand-edited settings (playerdata's affects,
+  each file's shape. Nothing makes `private/`: a missing file reads as empty,
+  a first use.
+- Data files (shared and in `private/`) are plain Lua tables. A file a module
+  owns and rewrites (pnotes, inviter's lists, soh's keywords, seek) is loaded
+  with `util.own_data`, before the module registers anything. If the file
+  is broken (or its folder is missing) that raises an error, so the module
+  doesn't load and can't write over what the file holds; `init.lua` reports it
+  (a red line, a LOAD alert, `load-errors.log`), and the module's commands
+  repeat the error instead of going to the game. The map does the same, and so
+  everything that requires it. Broken room labels turn off only the labels. In
+  `playerdata/`, `player.broken(file)` says a file is broken: affects then
+  don't load, and the `eqsets` commands refuse. `/alias` and `/act` keep a line
+  they can't read in the file. `util.load_data` is for a shared file nothing
+  rewrites. Some are hand-edited settings (playerdata's affects,
   portals, weapons), some are rewritten by commands (`eqsave` writes `eqsets.lua`,
   `map edit label` writes `labels.lua`). Every file this config writes
   (those, the map, history) goes through `util.write_file`: a
-  .tmp file renamed into place.
+  .tmp file renamed into place. If any write fails (a full disk) the old file is
+  kept and the error says why; the map stays marked changed and tries again
+  at its next 60 s check.
 - Logs aren't config: they go in `util.state_dir`, which is `$XDG_STATE_HOME/rune`
   or `~/.local/state/rune`. `util.append_log` adds a line to `dps.log` or `pup.log`,
   one per finished session, and `util.log_tail` reads the last few back.
@@ -476,7 +491,12 @@ own zones live only in `private/areas/`.
   owns the `map` command: each part registers its word (`M.sub`), travel
   adds `route`, and minimap sets what a bare `map` does (`M.otherwise`).
   The areas are core's (`modules/core/areas/data.lua`). The map requires
-  nothing of the modules that use it. `modules/travel/init.lua` does route
+  nothing of the modules that use it. Its exits also exist as flat lists out of
+  and into each room (`M.links()`), for the route search: made when the
+  map loads, added to as GMCP adds exits, made again at the first
+  search after `M.exits_changed()`, which anything that changes or removes an exit calls. `T.nearest` searches
+  from both ends, for a destination that can be named; `T.search` goes outward, for an
+  area or many destinations at once. `modules/travel/init.lua` does route
   search, walks and the travel commands on top of it; `modules/minimap/`
   shows the game's own map in its pane.
 

@@ -4,8 +4,8 @@
 -- after /act ("^You feel less holy.$ = c humility"). Rewritten whole on
 -- each /act or /unact; read at load, so a /reload or a restart brings
 -- them back, and a hand edit takes effect at the next /reload. A line that
--- won't read (no " = ", a bad regex) is reported and left out - and so is
--- gone from the file at the next /act or /unact.
+-- won't read (no " = ", a bad regex) is reported and not used, but stays in
+-- the file (first, before the working ones).
 --   /act                          the list, numbered
 --   /act <text> = <commands>      when a line holds <text>, send <commands>
 --   /act ^<text> = <commands>     ... a line that starts with <text>
@@ -32,6 +32,7 @@ local util = require("client.util")
 local say, warn = util.say, util.warn
 
 local acts = {}   -- { kind, pattern, cmds, handle }, in the order made
+local unread = {} -- the file's lines that won't read, as they are: written back
 local FILE = util.clientdata("act") .. "/acts.txt"
 local seq = 0     -- trigger names act_1, act_2 ...
 
@@ -84,7 +85,8 @@ end
 
 -- The whole file, after each change (util.write_file: a .tmp renamed over it)
 local function save()
-  util.write_file(FILE, function(fh)
+  return util.write_file(FILE, function(fh)
+    for _, l in ipairs(unread) do fh:write(l, "\n") end
     for _, a in ipairs(acts) do fh:write(label(a), " = ", a.cmds, "\n") end
   end, "[act]")
 end
@@ -100,7 +102,10 @@ do
         local kind, pattern, cmds = split(line)
         local a, err
         if kind then a, err = add(kind, pattern, cmds) else err = "no \" = \"" end
-        if not a then warn("[act] acts.txt line " .. n .. " left out (" .. err .. "): " .. line) end
+        if not a then
+          unread[#unread + 1] = line
+          warn("[act] acts.txt line " .. n .. " not used (" .. err .. "): " .. line)
+        end
       end
     end
     fh:close()
@@ -123,8 +128,9 @@ rune.command.add("act", function(args)
   local replaced = find(kind, pattern) ~= nil
   local a, err = add(kind, pattern, cmds)
   if not a then warn("[act] can't make it: " .. err); return end
-  save()
-  say("[act] " .. (replaced and "replaced: " or "made: ") .. label(a) .. " = " .. a.cmds)
+  local kept = save()
+  say("[act] " .. (replaced and "replaced: " or "made: ") .. label(a) .. " = " .. a.cmds
+    .. (kept and "" or "  (until the next /reload: not saved)"))
 end, "ad hoc triggers, kept until /unact: list them, or make one: /act <text | ^start | ^line$ | /regex/> = <commands> (%1 for a regex capture)")
 
 rune.command.add("unact", function(args)
@@ -142,6 +148,6 @@ rune.command.add("unact", function(args)
   end
   a.handle:remove()
   table.remove(acts, i)
-  save()
-  say("[act] removed: " .. label(a) .. " = " .. a.cmds)
+  local kept = save()
+  say("[act] removed: " .. label(a) .. " = " .. a.cmds .. (kept and "" or "  (until the next /reload: not saved)"))
 end, "remove an ad hoc trigger made with /act (only those): /unact <n | pattern>")
