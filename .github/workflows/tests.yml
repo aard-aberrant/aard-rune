@@ -1,0 +1,43 @@
+name: tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  modules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -yq luajit
+      - name: A small disk, for the full disk test
+        run: |
+          mkdir "$RUNNER_TEMP/small"
+          sudo mount -t tmpfs -o size=1m,mode=777 tmpfs "$RUNNER_TEMP/small"
+      - run: SMALL_DISK="$RUNNER_TEMP/small" tests/run.sh
+
+  # Against master and the latest tag; the table is in the run's summary. Only
+  # slower than master fails, and only on a pull request: the label "slower-ok"
+  # lets a slowdown you mean to have through.
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SLOWER_OK: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'slower-ok')) && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update -q && sudo apt-get install -yq luajit
+      - run: tests/bench/run.sh
