@@ -25,8 +25,8 @@
 -- An exit with a #arrive among its commands (modules/map/store.lua's M.ARRIVE:
 -- a mobprog that moves you after a while) holds the rest of the route until
 -- GMCP reports its room; nothing in 10 s stops the walk.
--- For other modules: go_vnum, go_nearest, go_area, go_room, where, probe
--- and zones_with_rooms (target, quest, campaign use them). Areas and labels
+-- For other modules: go_vnum, go_nearest, go_area, go_room and
+-- zones_with_rooms (target, quest, campaign use them). Areas and labels
 -- are modules/core/areas/init.lua's and modules/map/store.lua's (M.labels).
 -- Data: your character's portals.lua and home (characters/<name>/).
 --
@@ -103,10 +103,13 @@ local function portal_cmds(obj, bag)
            "put " .. obj .. " " .. bag, "hold " .. default }
 end
 
--- Portal steps usable now: { { to, name, cmds } }, one per object
+-- Portal steps usable now: { { to, name, cmds, cost } }, one per object.
+-- Kept until your level, the bag or the character's file changes
+local steps_kept, steps_tl, steps_bag, steps_cfg
 local function portal_steps()
-  local steps, seen, tl = {}, {}, tier_level()
-  local c, bag = cfg(), player.get("portalbag")
+  local tl, c, bag = tier_level(), cfg(), player.get("portalbag")
+  if steps_kept and tl == steps_tl and bag == steps_bag and c == steps_cfg then return steps_kept end
+  local steps, seen = {}, {}
   local names = {}
   for name in pairs(c.portals) do names[#names + 1] = name end
   table.sort(names)
@@ -119,75 +122,177 @@ local function portal_steps()
       steps[#steps + 1] = { to = p.vnum, name = "portal " .. name, cmds = cmds, cost = cost }
     end
   end
+  steps_kept, steps_tl, steps_bag, steps_cfg = steps, tl, bag, c
   return steps
 end
 
+local NO_STEPS = {}
 local function blocks(r, a, b)
   local d = r and r.data or ""
   return d == a or d == b
 end
 
--- Cheapest route from `from` (Dial's algorithm - Dijkstra with whole-number
--- costs kept in buckets). A room costs 1; a portal portal_cost (1 for the
--- held default portal, which is only "enter"); home 1 (your character's
--- home: its cmd, to its vnum). With
--- `goal(vnum)`, stops at the cheapest room where it's true and returns that
--- vnum; without one, explores everything. `walk_only`: exits only - no
+-- Two searches, both giving the cheapest route: a room costs 1; a portal
+-- portal_cost (1 for the held default portal, which is only "enter"); home 1
+-- (your character's home: its cmd, to its vnum). `walk_only`: exits only - no
 -- home, no portals (ga; gm and the like inside the area you're in, first).
--- Returns found, prev (vnum -> vnum), how (vnum -> { name, cmds }),
--- dist (vnum -> cost), hops (vnum -> steps).
-function T.search(from, goal, walk_only)
-  local rooms = M.rooms
-  local prev, how, dist, hops = { [from] = false }, {}, { [from] = 0 }, { [from] = 0 }
-  local portals = walk_only and {} or portal_steps()
-  local portals_done, home_done = walk_only, walk_only
+--   T.nearest(from, set)   to the nearest room of a set you can name
+--   T.search(from, goal)   to the first room goal(vnum) accepts, or - goal
+--                          counting them as they come, cheapest first - to many
+-- Both return found, prev (vnum -> the room before it), how (vnum -> the step
+-- into it: an exit's name, or a portal's or home's { name, cmds }) and the
+-- cost: T.nearest found's, T.search dist (vnum -> cost). T.path makes the
+-- route from prev and how. They read the map's flat exit lists (M.links).
+
+-- A portal or home is best used from the first room that allows it (rooms
+-- are taken cheapest first), so each is tried once a search
+
+-- home as a step
+local function home_step()
   local h = player.get("home")
-  local home, home_cmd = h.vnum, h.cmd
-  local done = {}
+  return { to = h.vnum, name = "home", cmds = h.cmd, cost = 1 }
+end
+
+-- Dial's algorithm: Dijkstra with whole-number costs, a list of rooms per
+-- cost. With no goal, or one never reached, it explores everything
+function T.search(from, goal, walk_only)
+  local rooms, links = M.rooms, M.links()
+  local prev, how, dist = { [from] = false }, {}, { [from] = 0 }
+  local portals = walk_only and NO_STEPS or portal_steps()
+  local home = not walk_only and home_step()
+  local portals_done, home_done = walk_only, walk_only
   local buckets, c, top = { [0] = { from } }, 0, 0
-  local v   -- the room being expanded
-  -- One step from v (made once, not per room - the search visits tens of
-  -- thousands)
-  local function step(to, name, cmds, cost)
-    local nd = c + cost
-    if rooms[to] and not done[to] and (not dist[to] or nd < dist[to]) then
-      prev[to], how[to], dist[to], hops[to] = v, { name = name, cmds = cmds }, nd, hops[v] + 1
-      local b = buckets[nd]
-      if b then b[#b + 1] = to else buckets[nd] = { to } end
-      if nd > top then top = nd end
-    end
+  local function put(v, s)
+    local to, nd = s.to, c + s.cost
+    if not rooms[to] or (dist[to] and dist[to] <= nd) then return end
+    prev[to], how[to], dist[to] = v, s, nd
+    local b = buckets[nd]
+    if b then b[#b + 1] = to else buckets[nd] = { to } end
+    if nd > top then top = nd end
   end
   while c <= top do
     local b = buckets[c]
-    local i = 1
-    while b and i <= #b do
-      v = b[i]
-      i = i + 1
-      if not done[v] and dist[v] == c then
-        done[v] = true
-        if goal and goal(v) then return v, prev, how, dist, hops end
-        local r = rooms[v]
-        if r then
-          for name, e in pairs(r.exits) do
-            if e.flags ~= "2" then step(e.to, name, e.cmds ~= "" and e.cmds or name, 1) end
+    if b then
+      local nd = c + 1
+      local nb = buckets[nd] or {}
+      buckets[nd] = nb
+      local n = #nb
+      for i = 1, #b do
+        local v = b[i]
+        if dist[v] == c then   -- else a cheaper way was found since
+          if goal and goal(v) then return v, prev, how, dist end
+          local a = links[v] or NO_STEPS
+          for j = 1, #a, 2 do
+            local to = a[j]
+            local d = dist[to]
+            if not d or nd < d then
+              prev[to], how[to], dist[to] = v, a[j + 1], nd
+              n = n + 1
+              nb[n] = to
+            end
           end
-          -- Rooms come out cheapest first, so the first room a portal or
-          -- home can be used from is the best one to use it from
-          if not portals_done and not blocks(r, "1", "3") then
-            portals_done = true
-            for _, p in ipairs(portals) do step(p.to, p.name, p.cmds, p.cost) end
-          end
-          if not home_done and not blocks(r, "2", "3") then
-            home_done = true
-            step(home, "home", home_cmd, 1)
+          if not (portals_done and home_done) then
+            local r = rooms[v]
+            if not portals_done and not blocks(r, "1", "3") then
+              portals_done = true
+              for _, p in ipairs(portals) do put(v, p) end
+            end
+            if not home_done and not blocks(r, "2", "3") then
+              home_done = true
+              put(v, home)
+            end
+            n = #nb
           end
         end
       end
+      if n > 0 and nd > top then top = nd end
+      buckets[c] = nil
     end
-    buckets[c] = nil
     c = c + 1
   end
-  return nil, prev, how, dist, hops
+  return nil, prev, how, dist
+end
+
+-- From both ends: outward from `from`, and backward from the set over plain
+-- exits, a cost at a time, the end with fewer rooms next. Portals and home
+-- are taken from the `from` end only, so once the first rooms that allow
+-- them are passed the rest of any route is plain exits. Then every route
+-- cheaper than the two depths together has been met, so it stops when the
+-- best one met costs no more - or the backward end runs out: nothing else
+-- leads there. set: vnum -> true
+function T.nearest(from, set, walk_only)
+  if set[from] then return from, { [from] = false }, {}, 0 end
+  local rooms, links, into = M.rooms, M.links()
+  local prev, how, dist = { [from] = false }, {}, { [from] = 0 }
+  local portals = walk_only and NO_STEPS or portal_steps()
+  local portals_done, home_done = walk_only, walk_only
+  local buckets, c, top = { [0] = { from } }, 0, 0   -- forward: c is the next cost
+  local next_room, next_how, left = {}, {}, {}       -- backward: left[v], v's cost to the set
+  local edge, back = {}, 0                           -- its rooms at cost `back`
+  for v in pairs(set) do
+    if rooms[v] then left[v] = 0; edge[#edge + 1] = v end
+  end
+  local best, meet = math.huge, nil
+  local function put(to, v, step, nd)
+    if not rooms[to] or (dist[to] and dist[to] <= nd) then return end
+    prev[to], how[to], dist[to] = v, step, nd
+    local b = buckets[nd]
+    if b then b[#b + 1] = to else buckets[nd] = { to } end
+    if nd > top then top = nd end
+    local l = left[to]
+    if l and nd + l < best then best, meet = nd + l, to end
+  end
+  while true do
+    local all = (portals_done and home_done) or c > top
+    if all and (#edge == 0 or c + back >= best) then break end
+    local b = buckets[c]
+    if not all or (c <= top and (not b or #b <= #edge)) then
+      for i = 1, b and #b or 0 do
+        local v = b[i]
+        if dist[v] == c then
+          local a = links[v] or NO_STEPS
+          for j = 1, #a, 2 do put(a[j], v, a[j + 1], c + 1) end
+          local r = rooms[v]
+          if not portals_done and not blocks(r, "1", "3") then
+            portals_done = true
+            for _, p in ipairs(portals) do put(p.to, v, p, c + p.cost) end
+          end
+          if not home_done and not blocks(r, "2", "3") then
+            home_done = true
+            local h = home_step()
+            put(h.to, v, h, c + 1)
+          end
+        end
+      end
+      buckets[c] = nil
+      c = c + 1
+    else
+      local nd, further, n = back + 1, {}, 0
+      for i = 1, #edge do
+        local v = edge[i]
+        local a = into[v] or NO_STEPS
+        for j = 1, #a, 2 do
+          local u = a[j]
+          if not left[u] then
+            left[u], next_room[u], next_how[u] = nd, v, a[j + 1]
+            n = n + 1
+            further[n] = u
+            local d = dist[u]
+            if d and d + nd < best then best, meet = d + nd, u end
+          end
+        end
+      end
+      edge, back = further, nd
+    end
+  end
+  if not meet then return nil, prev, how end
+  local v = meet   -- the backward half joined on
+  while next_room[v] do
+    local w = next_room[v]
+    prev[w], how[w] = v, next_how[v]
+    v = w
+  end
+  return v, prev, how, best
 end
 
 -- The steps ({ name, cmds }) from the search's start to `to`, and the
@@ -195,11 +300,23 @@ end
 function T.path(prev, how, to)
   local chain, rooms = {}, {}
   while prev[to] do
-    table.insert(chain, 1, how[to])
+    local at, s = prev[to], how[to]
+    if type(s) == "string" then   -- an exit's name
+      local r = M.rooms[at]
+      local e = r and r.exits[s]
+      s = { name = s, cmds = e and e.cmds ~= "" and e.cmds or s }
+    end
+    table.insert(chain, 1, s)
     table.insert(rooms, 1, to)
-    to = prev[to]
+    to = at
   end
   return chain, rooms
+end
+-- How many steps that is
+local function steps_to(prev, to)
+  local n = 0
+  while prev[to] do n, to = n + 1, prev[to] end
+  return n
 end
 
 -- Plain moves run together, for a game run or a speedwalk line: add(dir)
@@ -510,7 +627,7 @@ end
 function T.go_vnum(v, what)
   local from = here()
   if not from then return end
-  local found, prev, how = T.search(from, function(x) return x == v end)
+  local found, prev, how = T.nearest(from, { [v] = true })
   if not found then
     warn("[travel] no route to " .. (what or tostring(v)) .. ".")
     return
@@ -519,13 +636,12 @@ function T.go_vnum(v, what)
 end
 
 -- Nearest room in the set (vnum -> true). `mode`: "only" - exits only (see
--- T.search); "first" - exits only if the map has such a route, else any
+-- T.nearest); "first" - exits only if the map has such a route, else any
 function T.go_nearest(set, what, mode)
   local from = here()
   if not from then return end
-  local goal = function(x) return set[x] end
-  local found, prev, how = T.search(from, goal, mode ~= nil)
-  if not found and mode == "first" then found, prev, how = T.search(from, goal) end
+  local found, prev, how = T.nearest(from, set, mode ~= nil)
+  if not found and mode == "first" then found, prev, how = T.nearest(from, set) end
   if not found then
     warn("[travel] no route to " .. what .. ".")
     return
@@ -647,6 +763,11 @@ local function labels_matching(text, zone)
   return out, n
 end
 
+-- After "nothing matches": the labels weren't searched if their file is broken
+local function no_labels()
+  return M.labels_err and " Room labels aren't loaded: private/moduledata/map/labels.lua is broken." or ""
+end
+
 -- A room's name without colour codes (a few have them). The find first,
 -- since this runs for every room on the map
 -- A room's name for matching: colors out, and trailing whitespace - the
@@ -714,11 +835,11 @@ function T.go_then(v, cmds, what)
   what = what or ("room " .. v)
   local function go() rune.send_raw(cmds) end
   if from == v then go(); return end
-  local found, prev, how = T.search(from, function(x) return x == v end)
+  local found, prev, how = T.nearest(from, { [v] = true })
   if not found then warn("[travel] no route to " .. what .. " (" .. v .. ") on the map."); return end
   local chain, rooms = T.path(prev, how, found)
   send_walk(chain, rooms, what)
-  plan.done = go
+  if plan then plan.done = go end   -- (none: the walk is over already, and said why)
 end
 
 -- No route on the map, the last resort: to Aylor recall by the map, then
@@ -729,8 +850,8 @@ local function runto(what, rt)
   T.go_then(AYLOR_RECALL, "rt " .. rt, "Aylor recall")
 end
 
--- Choices: { text, desc, what, and set (vnum -> true) or zone }. Measured
--- with one search from here that stops once every choice is reached (the
+-- Choices: { text, desc, what, and set (vnum -> true) or zone }. One set:
+-- T.nearest. Else measured with one search from here that stops once every choice is reached (the
 -- whole map only when one can't be); unreachable ones are dropped. One
 -- goes straight there; several open the picker, nearest first.
 -- `act` is walk (the default) or show (map route)
@@ -767,13 +888,20 @@ local function choose(title, choices, on_none, act)
     return left == 0
   end
   -- (after an early stop, dist also holds rooms not finished - only best's are final)
-  local _, prev, how, dist, hops = T.search(from, goal)
+  local prev, how, dist, _
+  if #choices == 1 and choices[1].set then
+    local found, cost
+    found, prev, how, cost = T.nearest(from, choices[1].set)
+    if found then best[1], dist = found, { [found] = cost } end
+  else
+    _, prev, how, dist = T.search(from, goal)
+  end
   local items, lost = {}, {}
   for i, c in ipairs(choices) do
     local v = best[i]
     if v then
       -- The room you're in is no choice
-      if dist[v] > 0 then items[#items + 1] = { c = c, v = v, d = dist[v] } end
+      if dist[v] > 0 then items[#items + 1] = { c = c, v = v, d = dist[v], steps = steps_to(prev, v) } end
     else
       -- name and area (a room's or a label's; an area choice is its own)
       local v = not c.zone and c.set and next(c.set)
@@ -811,7 +939,7 @@ local function choose(title, choices, on_none, act)
   table.sort(items, function(a, b)
     local ra, rb = a.c.rank or 0, b.c.rank or 0
     if ra ~= rb then return ra < rb end
-    local ha, hb = hops[a.v], hops[b.v]
+    local ha, hb = a.steps, b.steps
     if ha ~= hb then return ha < hb end
     if a.d ~= b.d then return a.d < b.d end
     return a.c.text < b.c.text
@@ -822,7 +950,7 @@ local function choose(title, choices, on_none, act)
   if #items == 1 then go(items[1]); return end
   local list = {}
   for i, it in ipairs(items) do
-    list[i] = { text = it.c.text, desc = it.c.desc .. " - " .. hops[it.v] .. " steps", value = i }
+    list[i] = { text = it.c.text, desc = it.c.desc .. " - " .. it.steps .. " steps", value = i }
   end
   rune.ui.picker.show({
     title = title,
@@ -832,7 +960,13 @@ local function choose(title, choices, on_none, act)
       -- The picker can sit open while you move; search again from wherever you are
       local it = items[tonumber(i)]
       if not it then return end
-      if M.here == from or act ~= walk then go(it) else T.go_vnum(it.v, it.c.what) end
+      if M.here == from then go(it); return end
+      if act == walk then T.go_vnum(it.v, it.c.what); return end
+      local now = here()
+      if not now then return end
+      local found, p, h = T.nearest(now, { [it.v] = true })
+      if not found then warn("[travel] no route to " .. it.c.what .. " (" .. it.v .. ") on the map."); return end
+      act(p, h, it.v, it.c.what .. " (" .. it.v .. ")")
     end,
   })
 end
@@ -865,7 +999,7 @@ rune.alias.exact("ga", function(args)
     for v in pairs(vs) do set[v] = true end
   end
   if next(set) == nil then
-    warn("[travel] ga: no label or room here matches \"" .. text .. "\" - g " .. text .. " searches everywhere.")
+    warn("[travel] ga: no label or room here matches \"" .. text .. "\" - g " .. text .. " searches everywhere." .. no_labels())
     return
   end
   T.go_nearest(set, "\"" .. text .. "\"", "only")
@@ -879,7 +1013,7 @@ local function find(args, title, act)
     if not M.rooms[v] then warn("[travel] room " .. v .. " isn't on the map."); return end
     local from = here()
     if not from then return end
-    local found, prev, how = T.search(from, function(x) return x == v end)
+    local found, prev, how = T.nearest(from, { [v] = true })
     if not found then warn("[travel] " .. title .. ": no route to room " .. v .. "."); return end
     act(prev, how, found, "room " .. v)
     return
@@ -899,7 +1033,7 @@ local function find(args, title, act)
       choices[#choices + 1] = { text = name, desc = "room, " .. area_label(area), set = set, what = name }
     end
   end
-  if #choices == 0 then warn("[travel] " .. title .. ": nothing matches \"" .. text .. "\"."); return end
+  if #choices == 0 then warn("[travel] " .. title .. ": nothing matches \"" .. text .. "\"." .. no_labels()); return end
   choose(title, choices, nil, act)
 end
 
@@ -1068,7 +1202,7 @@ rune.alias.exact("g", function(args)
                                   what = name, rank = rank }
       end
     end
-    if #choices == 0 then warn("[travel] g: no area, label or room matches \"" .. text .. "\"."); return end
+    if #choices == 0 then warn("[travel] g: no area, label or room matches \"" .. text .. "\"." .. no_labels()); return end
     if #choices == 1 then T.go_nearest(choices[1].set, choices[1].what); return end
     choose("g", choices)
     return
@@ -1160,105 +1294,6 @@ function T.go_room(zone, room, what)
   end
   local r = M.here and M.rooms[M.here]
   T.go_nearest(set, what, r and areas.same_area(r.area, zone) and "first" or nil)
-end
-
--- One where question at a time: T.where(kw, cb) sends "where <kw>" and
--- calls cb(name, room) with the answer, or cb(nil, why), or cb(nil, why,
--- true) when the area refuses where. The answer line is always hidden, and
--- the blank line(s) after it - callers say what came of it
-local where_asked, where_cb = 0, nil
-local where_got    -- the answer line, held until {/where} closes the reply
-local where_line = util.group(true)   -- one catch-all, only inside a reply
-
--- The reply is over: the blank line(s) after it hidden, cb told. The answer
--- goes out only now - cb may ask the next where at once, and this reply's
--- {/where} must not be taken for that one's
-local function where_done(clean)
-  where_line.set(false)
-  util.eat_blanks(clean)
-  where_asked = 0
-  local line, cb = where_got, where_cb
-  where_got = nil
-  if not line then cb(nil, "the game gave no answer."); return end
-  line = line:gsub("{/where}%s*$", "")
-  local text = trim(line)
-  if text:find("^There is no ") then cb(nil, text); return end
-  if text:find("^There are too many ") then cb(nil, text, true); return end
-  local name, room = trim(line:sub(1, 30)), trim(line:sub(31))
-  if room == "" then cb(nil, "can't read the where reply \"" .. text .. "\"."); return end
-  cb(name, room)
-end
-
--- The reply's lines after its {where} tag, up to {/where} - all hidden.
--- On only for those few lines
-where_line.add("starts", "", function(_, ctx)
-  local clean = ctx.line:clean()
-  if clean:find("^{where}") then return end   -- the tag line that turned it on
-  if clean:find("^{/where}") then where_done(clean); return false end
-  where_got = where_got or clean
-  if clean:find("{/where}", 1, true) then where_done(clean) end
-  return false
-end, { name = "travel_where_line", priority = 5 })
-
--- Before modules/core/tags/init.lua cuts the tag out. Only while one is asked. The answer
--- may come on the tag's line, the closing tag too
-tags.on("where", function(rest, ctx)
-  if where_asked == 0 then return end
-  where_got = not util.blank(rest) and rest or nil
-  if rest:find("{/where}", 1, true) then where_done(ctx.line:clean()); return false end
-  where_line.set(true)
-  if where_got then return false end   -- else modules/core/tags/init.lua hides the bare tag
-end)
-tags.enable("where")
-
--- No timeout (a slow reply could come after a timeout gave up, and be
--- misread or shown): the reply's {/where} ends it. One
--- still waiting when another is asked is replaced - its cb hears so
-function T.where(kw, cb)
-  local old = where_asked ~= 0 and where_cb
-  where_asked, where_cb, where_got = os.time(), cb, nil
-  if old then old(nil, "replaced by a newer where.") end
-  rune.send_raw("where " .. kw)
-end
-
--- A where question still waiting for its answer
-function T.where_busy() return where_asked ~= 0 end
-
--- Probe: finds a mob by its full name.
--- where is asked with `kw` first if given, then each of
--- util.mob_keywords(name). where shows the FIRST mob a keyword fits, so a
--- try only counts when the answer is this mob - names compared lowercased,
--- cut to where's 30 columns. An answer naming another mob means an earlier
--- one holds the keyword: 2.kw, 3.kw ... are asked (to PROBE_MAX) until this
--- mob or no answer (no more mobs with it). Found as N.kw, kw is "N.kw" -
--- where's count, for the area (k strips it: modules/combat/init.lua). The tries' lines
--- are hidden. cb(kw, room), or cb(nil) when nothing fit or the area
--- refuses where (no more tries). The room may be a same-named mob's
-local PROBE_MAX = 15
-function T.probe(name, cb, kw)
-  local tries = {}
-  if kw then tries[1] = kw end
-  for _, k in ipairs(util.mob_keywords(name)) do
-    if k ~= kw then tries[#tries + 1] = k end
-  end
-  local want, i, n = trim(name:sub(1, 30):lower()), 0, 1
-  local function next_try(other)
-    -- another mob answered: the same keyword's next one, else the next keyword
-    if other and n < PROBE_MAX and not tries[i]:find("^%d+%.") then
-      n = n + 1
-    else
-      i, n = i + 1, 1
-    end
-    local k = tries[i]
-    if not k then cb(nil); return end
-    if n > 1 then k = n .. "." .. k end
-    T.where(k, function(got, room, refused)
-      if refused then cb(nil); return end
-      if got and got:lower() == want then cb(k, room); return end
-      next_try(got ~= nil)
-    end)
-  end
-  next_try()
 end
 
 -- The zones holding a room of each name: names = { [name] = true }, any

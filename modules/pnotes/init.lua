@@ -30,14 +30,7 @@ local STAMP = "%Y-%m-%d %H:%M"
 local STAMP_PAT = "^(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d)%s+(.-)%s*$"
 
 -- name (lower case) -> { { stamp, text }, ... } in the order written
-local notes = {}
-do
-  local fh = io.open(FILE, "r")
-  if fh then
-    fh:close()
-    notes = util.load_data(FILE) or {}
-  end
-end
+local notes = util.own_data(FILE, "[pnote]", { "pnote" })
 
 local function cap(name) return name:sub(1, 1):upper() .. name:sub(2) end
 

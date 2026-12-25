@@ -38,6 +38,8 @@
 --
 -- A /reload ends the recording and throws it and the plan away: the new
 -- Lua state starts with Rune's own send_raw and without the room handler.
+-- A disconnect ends the recording too, so the name and password sent at the
+-- next login never reach it; the plan so far is kept.
 -- Cost: no triggers. Nothing at all while not recording; while recording,
 -- one Lua call per line sent and one per GMCP room.info.
 
@@ -141,6 +143,13 @@ local function hook(on)
     rune.gmcp.remove("maprec_room")
   end
 end
+
+rune.hooks.on("disconnected", function()
+  if not S.on then return end
+  S.on, S.lines = false, {}
+  hook(false)
+  warn("[map] disconnected - recording stopped; the plan so far is kept (map plan).")
+end, { name = "maprec_disconnected" })
 
 -- The plan ----------------------------------------------------------------
 
@@ -252,6 +261,7 @@ local function write(p, keep)
       end
     end
   end
+  mapper.exits_changed()
   mapper.dirty = true
   remove_entry(p)
 end

@@ -17,12 +17,15 @@
 --                 char) and after each reconnect. Not at "connected" - Rune
 --                 connects at the name and password prompts, where a
 --                 command sent would be taken as your name or password
---   game.defer(key, fn [, hold])  fn() now when not fighting (false back);
+--   game.defer(key, fn [, hold [, dropped]])  fn() now when not fighting (false back);
 --                 fighting (state 8), held for the first char.status that
 --                 isn't (true back). hold: held even when not fighting now
 --                 (a "Not while you are fighting!" before GMCP says so).
 --                 One per key: a second replaces the first's fn. Held ones
---                 run in the order first held. A /reload drops them.
+--                 run in the order first held. A /reload drops them, and
+--                 so does a disconnect (the first char.status after it comes
+--                 before you're in the game, where a command would be taken
+--                 as your name or password): dropped() is then called.
 --   game.defer_cancel(key)  drop a held one (true if there was one)
 --   game.deferred(key)      true while one is held
 -- Published to the display engine (client/ui/view.lua) as module aard.char:
@@ -108,6 +111,8 @@ local function on(pkg, fn)
 end
 
 local login_fns, logged_in = {}, false
+-- Each runs even if one before it fails; the first error is raised after
+-- (Rune's red line). One added while these run is run too
 function game.on_login(fn) login_fns[#login_fns + 1] = fn end
 rune.hooks.on("disconnected", function() logged_in = false end, { name = "game_logged_out" })
 
@@ -118,18 +123,23 @@ on("char.base", function(d)
   V.set("subclass", game.subclass)
   if not logged_in then
     logged_in = true
-    for _, fn in ipairs(login_fns) do fn() end
+    local first
+    for _, fn in ipairs(login_fns) do
+      local ok, err = pcall(fn)
+      if not ok and not first then first = "[login] " .. tostring(err) end
+    end
+    if first then error(first, 0) end
   end
 end)
 
 -- game.defer's held fns, in order: { key =, fn = }
 local held = {}
-function game.defer(key, fn, hold)
+function game.defer(key, fn, hold, dropped)
   if game.state ~= 8 and not hold then fn(); return false end
   for _, h in ipairs(held) do
-    if h.key == key then h.fn = fn; return true end
+    if h.key == key then h.fn, h.dropped = fn, dropped; return true end
   end
-  held[#held + 1] = { key = key, fn = fn }
+  held[#held + 1] = { key = key, fn = fn, dropped = dropped }
   return true
 end
 function game.defer_cancel(key)
@@ -143,17 +153,21 @@ function game.deferred(key)
   return false
 end
 -- Each runs even if one before it fails; the first error is raised after
--- (Rune's red line). One held again while these run waits for the next
-local function run_held()
+-- (Rune's red line). One held again while these run waits for the next.
+-- what: "fn", or "dropped" at a disconnect
+local function run_held(what)
   local list = held
   held = {}
   local first
   for _, h in ipairs(list) do
-    local ok, err = pcall(h.fn)
-    if not ok and not first then first = "[defer " .. tostring(h.key) .. "] " .. tostring(err) end
+    if h[what] then
+      local ok, err = pcall(h[what])
+      if not ok and not first then first = "[defer " .. tostring(h.key) .. "] " .. tostring(err) end
+    end
   end
   if first then error(first, 0) end
 end
+rune.hooks.on("disconnected", function() run_held("dropped") end, { name = "game_defer_drop" })
 
 local started   -- the first char.status sets every value (nil ones too)
 on("char.status", function(d)
@@ -176,7 +190,7 @@ on("char.status", function(d)
   if v ~= game.enemypct or not started then game.enemypct = v; set.enemy_hp(v or 0) end
   started = true
   V.publish()
-  if held[1] and game.state ~= 8 then run_held() end
+  if held[1] and game.state ~= 8 then run_held("fn") end
 end)
 
 on("char.vitals", function(d)

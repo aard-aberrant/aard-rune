@@ -3,7 +3,7 @@
 -- that want it (display/affects.lua).
 -- Kept current from the game's tags: {affon}sn,secs and {affoff}sn as
 -- affects start and end, {recon}id,secs / {recoff}id for recoveries (65 is
--- Create Totem). One hidden "slist affected" fills it in (at login and
+-- Create Totem). One hidden "slist affected" fills it in (at each login and
 -- /reload, on a spell number not seen yet - to learn its name and kind -
 -- and after saf, aff or affects); its reply is the whole list, so it
 -- replaces what's known. A typed slist affected is read too, and shows.
@@ -137,20 +137,21 @@ end
 -- The game answers commands in order, and a reply can come long after the
 -- send - one asked for during a spellup waits behind every spell of it. So
 -- no timeout: each slist affected sent is queued (hidden: ours; shown: a
--- typed one), and each reply takes the first.
+-- typed one), and each reply takes the first. A disconnect empties the
+-- queue; the login's slist brings everything up to date.
 
-local queue = {}       -- per slist affected not answered yet: true = hide
 local quiet = false    -- the reply being read is ours (from its first block to its second)
-util.hider(function() return queue[1] == true or quiet end)
+local soon = util.slot()   -- resync_soon's, below
+local slists = util.replies(function() quiet = false; soon.stop() end)
+util.hider(function() return quiet or slists.hides() end)
 
 local function resync()
-  queue[#queue + 1] = true
+  slists.add(true)
   rune.send_raw("slist affected")
 end
 
 -- A spell number not seen: ask once, a second after the last such tag, so
 -- a spellup of new spells costs one query
-local soon = util.slot()
 local function resync_soon(sn)
   if asked[sn] then return end
   asked[sn] = true
@@ -174,7 +175,8 @@ end
 
 rune.trigger.exact("{spellheaders affected}", function(_, ctx)
   local lines = ctx.lines
-  quiet = table.remove(queue, 1) == true
+  local r = slists.take()
+  quiet = r ~= nil and r.hide
   A.up = {}
   for i = 2, #lines do on_spell(lines[i]:clean()) end
   changed()
@@ -305,36 +307,34 @@ end, { name = "affects_recovering" })
 
 local totem_quiet = false   -- the reply being read is ours
 util.hider(function() return totem_quiet end)
-local totem_q = {}          -- per totem sent, not answered yet: true = hide
 -- Both exist only while on (util.group)
 local totem_trig = util.group()   -- on for a Shaman
 local reply_trig = util.group()   -- on only while a totem reply is expected
 local reply_timeout = util.slot()   -- 60 s after the last totem sent
-
+local totems = util.replies(function()   -- the totems not answered yet
+  totem_quiet = false
+  reply_trig.set(false)
+  reply_timeout.stop()
+end)
 
 -- Send totem and read its reply: hidden (ours) or shown (typed). Queued
 -- like slist above - it may wait behind other commands. A reply that never
 -- matched (60 s after the last send) empties the queue
 local function totem_send(hidden)
-  totem_q[#totem_q + 1] = hidden
-  totem_quiet = totem_q[1]
+  totems.add(hidden)
+  totem_quiet = totems.hides()
   reply_trig.set(true)
   rune.send_raw("totem")
-  reply_timeout.start(60, function()
-    if totem_q[1] ~= nil then
-      totem_q, totem_quiet = {}, false
-      reply_trig.set(false)
-    end
-  end)
+  reply_timeout.start(60, totems.clear)
 end
 local function totem_query() totem_send(true) end
 
 -- The reply's last line: stop reading; ours: hide it and the blank after
 local function totem_done(ctx)
-  local hidden = table.remove(totem_q, 1)
-  totem_quiet = totem_q[1] == true
-  if not totem_q[1] and totem_q[1] ~= false then reply_trig.set(false) end
-  if not hidden then return end
+  local r = totems.take()
+  totem_quiet = totems.hides()
+  if not totems.first() then reply_trig.set(false) end
+  if not (r and r.hide) then return end
   return util.hide(ctx)
 end
 
@@ -379,8 +379,9 @@ rune.alias.exact("totem", function() totem_send(false) end)
 
 -- Login, reload, subclass -------------------------------------------------
 -- char.base comes at login, and after a /reload (init.lua asks for char):
--- the recoveries are built for the subclass, and the first one fills it in
--- with a hidden slist (and totem, on a Shaman)
+-- the recoveries are built for the subclass. At each login and /reload
+-- (game.on_login) one hidden slist (and totem, on a Shaman) fills it all in:
+-- affects end while you're away
 
 rune.gmcp.on("char.base", function()
   if game.subclass and game.subclass ~= subclass then
@@ -389,16 +390,16 @@ rune.gmcp.on("char.base", function()
     totem_trig.set(subclass == "Shaman")
     changed()
   end
-  if not A.seen and #queue == 0 then
-    resync()
-    if subclass == "Shaman" then totem_query() end
-  end
 end, { name = "affects_base" })
+game.on_login(function()
+  resync()
+  if game.subclass == "Shaman" then totem_query() end
+end)
 
 -- A typed slist affected: its reply shows, and is read
 rune.alias.exact("slist", function(args)
   args = trim(args)
-  if args == "affected" then queue[#queue + 1] = false end
+  if args == "affected" then slists.add(false) end
   rune.send_raw(args ~= "" and ("slist " .. args) or "slist")
 end)
 

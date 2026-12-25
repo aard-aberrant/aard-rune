@@ -14,7 +14,7 @@
 --   gm <mob>        target <mob>, then gm
 -- On entering the target's area - any area, while its area is unknown -
 -- and on setting one, once a walk has ended, where checks whether the mob
--- is here: by name when there is one (travel.probe, which also finds a
+-- is here: by name when there is one (where.probe, which also finds a
 -- keyword), else by keyword. Found with no area set: this is its area.
 -- The check's lines are hidden; it says the room where found it in (and
 -- the keyword, when that's new), or that where can't find it in its area.
@@ -28,7 +28,8 @@ local util = require("client.util")
 local view = require("client.ui.view")
 local game = require("modules.core.game")       -- the area you're in
 local tags = require("modules.core.tags")       -- no check while a walk is running
-local travel = require("modules.travel")   -- where, probe, go_area, go_room
+local where = require("modules.core.where")   -- is the mob here, and in which room
+local travel = require("modules.travel")   -- go_area, go_room
 local areas = require("modules.core.areas")   -- areas.data, zone_of, same_area, mob_keyword
 
 -- The keyword: a School of Horror mob's saved one when none is given (its
@@ -91,8 +92,9 @@ end
 local function check()
   local t, zone = cur, game.room.zone
   checking = true
-  local function found(kw, name, room)
+  local function found(kw, name, room, why)
     checking = false
+    if why == where.DISCONNECTED then last_zone = nil; return end   -- checked again after the login
     if cur ~= t then return end
     if not room then
       -- Not found: said only in its own area - while the area is unknown
@@ -112,9 +114,9 @@ local function check()
     changed()
   end
   if t.name then
-    travel.probe(t.name, function(kw, room) found(kw, t.name, room) end, first_kw(t))
+    where.probe(t.name, function(kw, room, why) found(kw, t.name, room, why) end, first_kw(t))
   else
-    travel.where(t.kw, function(name, room) found(t.kw, name, name and room) end)
+    where.ask(t.kw, function(name, room) found(t.kw, name, name and room, not name and room) end)
   end
 end
 
@@ -134,7 +136,7 @@ end, { name = "target_area" })
 local check_h
 local function tick()
   if not (pending and cur) then idle(); return end
-  if checking or tags.walking() or travel.where_busy() then return end
+  if checking or tags.walking() or where.busy() then return end
   local zone = game.room.zone
   if zone == "" then return end
   pending = false
@@ -161,7 +163,7 @@ function target.go()
   if t.zone and not areas.same_area(t.zone, here) then travel.go_area(t.zone); return end
   if t.room then travel.go_room(t.zone or here, t.room, "target " .. label(t)); return end
   -- No room: ask where, once it's free
-  if checking or travel.where_busy() then
+  if checking or where.busy() then
     rune.timer.after(1, function() if cur == t then target.go() end end)
     return
   end
@@ -175,9 +177,9 @@ function target.go()
     travel.go_room(here, room, "target " .. label(t))
   end
   if t.kw then
-    travel.where(t.kw, function(name, room) walk(t.kw, name, room) end)
+    where.ask(t.kw, function(name, room) walk(t.kw, name, room) end)
   else   -- a name only (campaign, quest): find a keyword that fits
-    travel.probe(t.name, function(kw, room) walk(kw, kw and t.name, room) end, first_kw(t))
+    where.probe(t.name, function(kw, room, why) walk(kw, kw and t.name, room or why) end, first_kw(t))
   end
 end
 

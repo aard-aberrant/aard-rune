@@ -27,12 +27,17 @@
 -- disconnect, and by "map save". Rooms by vnum and each room's exits by name,
 -- so an unchanged map saves byte for byte the same (a diff shows only what
 -- changed). Always on.
+-- No map file yet: an empty map. One that can't be read, or holds no room,
+-- or no folder for it: an error, and neither the map nor anything that
+-- requires it loads - an empty map saved over it would lose it.
 --
 -- For the parts of modules/map/:
 --   M.sub(name, fn)    map <name> [rest] calls fn(rest) (modules/map/init.lua's
 --                      map command); travel adds route, minimap what a bare
 --                      map does
 --   M.here_or_ask()    the room you're in, or nil after asking the game for it
+--   M.links()          the exits as the route search reads them (below)
+--   M.exits_changed()  call it after changing or removing any exit
 --   M.show_note()      publish the room's note again (after a change)
 -- Data (client/ui/view.lua): map.note, the room's note (rmsg), "" for none -
 -- the minimap pane shows it.
@@ -53,12 +58,53 @@ M.ARRIVE = "#arrive"   -- in an exit's cmds: wait for its room (above)
 M.subs = {}
 function M.sub(name, fn) M.subs[name] = fn end
 
+-- The exits routes may take (not avoided, to a room on the map), in flat
+-- lists, for the route search (modules/travel/init.lua):
+--   out[vnum]  { to, exit name, to, exit name, ... }
+--   into[vnum] { from, exit name, from, exit name, ... }   nil: none
+-- Made at load, and at the first M.links() after M.exits_changed(); an exit
+-- GMCP adds as you walk is added to it (link). A room with no list is new:
+-- no exits yet
+local out, into
+local no_room = {}   -- vnum -> true: an exit leads there, but the map has no such room
+local function link(from, name, to)
+  local a = out[from]
+  if not a then a = {}; out[from] = a end
+  local n = #a
+  a[n + 1], a[n + 2] = to, name
+  a = into[to]
+  if not a then a = {}; into[to] = a end
+  n = #a
+  a[n + 1], a[n + 2] = from, name
+end
+function M.links()
+  if not out then
+    out, into, no_room = {}, {}, {}
+    local rooms = M.rooms
+    for v, r in pairs(rooms) do
+      for name, e in pairs(r.exits) do
+        if not rooms[e.to] then no_room[e.to] = true
+        elseif e.flags ~= "2" then link(v, name, e.to) end
+      end
+    end
+  end
+  return out, into
+end
+function M.exits_changed() out, into = nil, nil end
+
 function M.load()
   local t0 = os.clock()
-  local fh, err = io.open(M.file, "r")
+  local fh, err, code = io.open(M.file, "r")
   if not fh then
-    util.err("[map] can't read " .. M.file .. ": " .. tostring(err))
-    return false
+    err = tostring(err)
+    local dir = util.moduledata("map")
+    if not util.dir_exists(dir) then
+      error("[map] not loaded: the folder " .. dir .. " doesn't exist (mkdir -p it), then /reload.", 0)
+    elseif code == 2 or err:lower():find("no such file", 1, true) then
+      util.say("[map] no map file yet - starting an empty map.")
+      return
+    end
+    error("[map] not loaded: can't read " .. M.file .. ": " .. err .. " - fix it, then /reload.", 0)
   end
   -- One pattern per line, captures straight into the room or exit - no
   -- table per line (1.7x faster than splitting on tabs, measured). A
@@ -86,11 +132,16 @@ function M.load()
     end
   end
   fh:close()
+  if n == 0 then
+    error("[map] not loaded: " .. M.file .. " holds no rooms - put a good copy back (or delete it for an empty map), then /reload.", 0)
+  end
   M.rooms, M.count, M.dirty = rooms, n, false
+  M.exits_changed()
+  M.links()   -- made here, so the first route after a load doesn't wait for it
   util.say(string.format("[map] %d rooms, %d exits loaded in %.2f s",
     n, x, os.clock() - t0))
-  return true
 end
+M.load()   -- before anything below is registered: it may fail
 
 local function clean(s)
   return (tostring(s or ""):gsub("[\t\r\n]", " "))
@@ -133,6 +184,7 @@ local function placeholder(v)
   M.rooms[v] = r
   M.count = M.count + 1
   M.dirty = true
+  if no_room[v] then M.exits_changed() end   -- exits to it count now
   return r
 end
 
@@ -189,6 +241,7 @@ function M.room_info(d)
     if to and to ~= -1 and not r.exits[dir] then
       r.exits[dir] = { to = to, flags = "", cmds = "" }
       if not M.rooms[to] then placeholder(to) end
+      if out then link(v, dir, to) end
       M.dirty = true
     end
   end
@@ -246,7 +299,5 @@ function M.here_or_ask()
   end
   return M.here
 end
-
-M.load()
 
 return M

@@ -45,10 +45,13 @@ game's own tags wherever it can, and through its text only where those can't tel
    - `moduledata/<module>/`: what a module keeps (`pnotes/pnotes.lua`, written
      by `pnote`), and `clientdata/<tool>/` the client's tools' (`act/acts.txt`,
      `alias/aliases.txt`, written by `/act` and `/alias`); fine to start
-     without.
+     without the files, but make each folder: `pnotes`, `inviter` and `seek`
+     don't load without theirs (nor `areas.soh` without `areas/soh/`, nor the
+     map without `moduledata/map/`). A file one of them can't read stops it
+     loading too, until you fix it and `/reload`.
    - `moduledata/map/`: the room map (`aard.map`) and its labels
-     (`labels.lua`, written by `map edit label`). Without a map the map module
-     starts with none; without labels, none.
+     (`labels.lua`, written by `map edit label`). Without a map file the map
+     starts empty; without labels, none.
 4. **Logs and history** go in `~/.local/state/rune` (or `$XDG_STATE_HOME/rune`).
    Nothing creates folders, so make them once:
    `mkdir -p ~/.local/state/rune/userlogs`.
@@ -154,7 +157,8 @@ modules/           everything that does something in the game, a folder each:
                    value to the text shown) when it shows something;
                    display.lua when it replaces a field the layout has
 modules/core/      always loaded: game (GMCP state, holding things for the end
-                   of a fight), player (your data), tags, areas (the game's
+                   of a fight), player (your data), tags, where (asking where
+                   a mob is), areas (the game's
                    areas, and loading their scripts), invmon (what you wear),
                    inventory (container counts); the rest load from
                    private/playerdata/modules.lua

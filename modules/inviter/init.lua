@@ -28,7 +28,8 @@
 --   inviter trusted|blacklist [add|remove <name>]
 --     the lists (alone: shown); a name added to one leaves the other
 -- The lists are private/moduledata/inviter/lists.lua (every character's),
--- read at load and written at each change - the folder is yours to make.
+-- read at load and written at each change - the folder is yours to make;
+-- without it, or with a broken file, inviter doesn't load.
 -- Settings, your character's inviter section
 -- (private/playerdata/characters/<name>/character.lua), all optional,
 -- read at load (/reload after an edit):
@@ -120,15 +121,11 @@ local DIR = util.moduledata("inviter")
 local FILE = DIR .. "/lists.lua"
 local lists = { trusted = {}, blacklist = {} }
 do
-  local fh = io.open(FILE, "r")
-  if fh then
-    fh:close()
-    local t = util.load_data(FILE) or {}
-    for kind, set in pairs(lists) do
-      for _, n in ipairs(type(t[kind]) == "table" and t[kind] or {}) do
-        local name = type(n) == "string" and clean_name(n)
-        if name then set[name] = true end
-      end
+  local t = util.own_data(FILE, "[inviter]", { "inviter" })
+  for kind, set in pairs(lists) do
+    for _, n in ipairs(type(t[kind]) == "table" and t[kind] or {}) do
+      local name = type(n) == "string" and clean_name(n)
+      if name then set[name] = true end
     end
   end
 end
@@ -163,7 +160,10 @@ local function flush()
 end
 local function later(fn)
   queue[#queue + 1] = fn
-  game.defer("inviter", flush)
+  game.defer("inviter", flush, false, function()
+    say("[inviter] disconnected - " .. #queue .. " held request" .. (#queue == 1 and "" or "s") .. " dropped.")
+    queue = {}
+  end)
 end
 
 -- The leader as the game spells it (group.leader is lowercased)

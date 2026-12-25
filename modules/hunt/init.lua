@@ -16,7 +16,7 @@
 --   hqof             give up on an hqq
 -- The target, for autohunt and hunt: its keyword as it is ("2.warrior"). A
 -- target with only a name (quest, campaign, before the area check has
--- answered): travel.probe finds the keyword with where - in this area
+-- answered): where.probe finds the keyword with where - in this area
 -- only, as hunt is - and the target keeps it (target.learn_kw)
 -- The replies:
 --   You are confident that X passed through here, heading D.
@@ -31,7 +31,7 @@
 local util = require("client.util")
 local game = require("modules.core.game")       -- fighting or not
 local target = require("modules.target")   -- hqq's mob becomes it; the default mob
-local travel = require("modules.travel")   -- probe: a keyword for a target with only a name
+local where = require("modules.core.where")   -- probe: a keyword for a target with only a name
 
 local say, warn, trim = util.say, util.warn, util.trim
 
@@ -108,6 +108,7 @@ end)
 add("^You couldn't find a path to .+ from here\\.$", function()
   if mode == "auto" then stop("no path") else direction() end
 end)
+rune.hooks.on("disconnected", function() stop("disconnected") end, { name = "hunt_disconnected" })
 -- held for the fight's end even if GMCP doesn't say fighting yet
 add("^Not while you are fighting!$", function()
   if mode == "auto" then game.defer(OWED, owed, true) end
@@ -119,7 +120,8 @@ local function target_kw(who, fn)
   if t and t.kw then fn(t.kw); return end
   if not (t and t.name) then warn("[" .. who .. "] " .. who .. " <mob> - or set a target first."); return end
   say("[" .. who .. "] finding a keyword for " .. t.name .. "...")
-  travel.probe(t.name, function(kw)
+  where.probe(t.name, function(kw, _, why)
+    if why == where.DISCONNECTED then return end
     if not kw then warn("[" .. who .. "] no keyword found for " .. t.name .. " in this area."); return end
     target.learn_kw(kw)
     fn(kw)

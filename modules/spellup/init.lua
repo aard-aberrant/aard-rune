@@ -79,9 +79,12 @@ local function aa_send(msg, fn, secs)
   aa_timer.start(secs or SU_LOST, function()
     if #aa_wait == 0 then return end
     aa_wait = {}   -- a lost reply: the order can't be trusted any more
+    local unsent = su_pending or fq
     su_pending, fq = false, nil
     game.defer_cancel("su")
-    util.warn("[su] no GMCP autoassist reply in " .. SU_LOST .. " s - no spellups sent; check autoassist.")
+    util.warn("[su] no GMCP autoassist reply in " .. (secs or SU_LOST) .. " s - " .. (unsent
+      and "no spellups sent; check autoassist."
+      or "the spellups were sent, but anything waiting for them to finish won't go on."))
   end)
 end
 rune.gmcp.on("config", function(d)
@@ -91,6 +94,15 @@ rune.gmcp.on("config", function(d)
   if #aa_wait == 0 then aa_timer.stop() end
   if fn then fn(tostring(v):upper() == "YES") end
 end, { name = "su_assist_state" })
+-- A disconnect: no reply to come, and the held spellups go (game.defer's do)
+rune.hooks.on("disconnected", function()
+  if #aa_wait == 0 and not fq then return end
+  aa_timer.stop()
+  aa_wait = {}
+  if fq then util.warn("[su] disconnected - queued spellups dropped; autoassist may still be off.")
+  elseif su_pending then util.warn("[su] disconnected - no spellups sent.") end
+  su_pending, fq = false, nil
+end, { name = "su_disconnected" })
 
 -- done's marker: a query after what was just sent, answered once it's run
 local function ran(done)

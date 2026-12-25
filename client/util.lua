@@ -52,8 +52,10 @@ function util.trim(s) return (s or ""):match("^%s*(.-)%s*$") end
 function util.blank(s) return s:match("^%s*$") ~= nil end
 
 -- Write a file safely: write(fh) fills a .tmp file, which is then renamed
--- over `path`, so a failed write never leaves half a file. `who` starts the
--- error line ("[map]"). Returns true when written
+-- over `path`, so a failed write never leaves half a file. Any write that
+-- fails (a full disk) keeps the old file and is an error naming the file and
+-- why. write gets a stand-in for the file with write alone. `who` starts the
+-- error line ("[map]"). Returns true when written, else false
 -- Logs (dps.log, pup.log): one line appended per entry, in Rune's state
 -- directory (rune.state_dir: --state-dir, RUNE_STATE_DIR, else
 -- $XDG_STATE_HOME/rune or ~/.local/state/rune) - logs aren't config, so
@@ -83,14 +85,36 @@ function util.dir_exists(path)
   if fh then fh:close() end
   return fh ~= nil
 end
+-- An open file whose failed writes are noted: an object with write, and a
+-- function that closes it and returns the first error, or nil. Only a call
+-- that says why counts as failed (what a call that worked returns differs
+-- between Lua builds). The flush reports what the writes left in the buffer
+local function checked(fh)
+  local first
+  local function note(ok, err)
+    if not ok and err and not first then first = tostring(err) end
+  end
+  local out = {}
+  function out:write(...)
+    note(fh:write(...))
+    return self
+  end
+  return out, function()
+    note(fh:flush())
+    note(fh:close())
+    return first
+  end
+end
 function util.append_file(path, line, who)
   local fh, err = io.open(path, "a")
   if not fh then
     util.err(who .. " can't append to " .. path .. ": " .. tostring(err))
     return false
   end
-  fh:write(line, "\n")
-  fh:close()
+  local out, why = checked(fh)
+  out:write(line, "\n")
+  err = why()
+  if err then util.err(who .. " can't append to " .. path .. ": " .. err); return false end
   return true
 end
 function util.append_log(name, line, who)
@@ -120,8 +144,14 @@ function util.write_file(path, write, who)
     util.err(who .. " can't write " .. tmp .. ": " .. tostring(err))
     return false
   end
-  write(fh)
-  fh:close()
+  local out, why = checked(fh)
+  write(out)
+  err = why()
+  if err then
+    os.remove(tmp)
+    util.err(who .. " can't write " .. path .. ": " .. err .. " - the old file is kept.")
+    return false
+  end
   local ok, rerr = os.rename(tmp, path)
   if not ok then util.err(who .. " can't replace " .. path .. ": " .. tostring(rerr)) end
   return ok == true
@@ -268,6 +298,44 @@ function util.await(kind, pattern, fn, name, secs)
   awaiting[name] = w
 end
 
+-- Replies due: the game answers commands in the order they were sent, so a
+-- module that hides the reply to its own command, and shows it to the same
+-- one typed, notes each as it's sent and takes the first at each reply.
+--   local q = util.replies(on_drop)
+--   q.add(hide, data)   one sent: hide its reply (true) or show it (false);
+--                       data: anything the reply needs
+--   q.take()            a reply starts: the first, { hide =, data = }, off
+--                       the queue; nil when none is due
+--   q.first()           the first, left in; nil when none is due
+--   q.hides()           the next reply is one to hide
+--   q.clear()           none due any more
+-- A disconnect clears every queue - those replies won't come, and one left
+-- in would hide the next one you ask for - and so calls on_drop(list), with
+-- what was due (empty when none was): put back what a reply half read
+-- changed. Cost: nothing per line; a table per command sent
+local queues = {}
+function util.replies(on_drop)
+  local list = {}
+  local q = {}
+  function q.add(hide, data) list[#list + 1] = { hide = hide and true or false, data = data } end
+  function q.take() return table.remove(list, 1) end
+  function q.first() return list[1] end
+  function q.hides() return list[1] ~= nil and list[1].hide end
+  function q.clear()
+    local was = list
+    list = {}
+    if on_drop then on_drop(was) end
+  end
+  queues[#queues + 1] = q
+  return q
+end
+rune.hooks.on("disconnected", function()
+  for _, q in ipairs(queues) do
+    local ok, err = pcall(q.clear)
+    if not ok then util.err("[util] dropping the replies due: " .. tostring(err)) end
+  end
+end, { name = "util_replies_drop" })
+
 -- A hidden data reply: the game's tagged blocks - {eqdata} ... {/eqdata},
 -- {invdata <id>} ... {/invdata} - read a line at a time and kept out of sight.
 --   local ask = util.block("invdata")
@@ -354,6 +422,44 @@ function util.load_data(path)
   return nil
 end
 
+-- A data file that may be missing:
+--   util.read_data(path)   its table; or nil, why, and true if there is no
+--                          such file (false: it's there but can't be read)
+--   util.own_data(path, who, commands)
+--                          for the module that owns the file and rewrites it:
+--                          its table, {} when there's no file yet (a first
+--                          use). Broken, or its folder missing: an error, so
+--                          the module doesn't load and can't write over what
+--                          the file holds (init.lua reports it). Each name
+--                          in `commands` then says the same when typed, and
+--                          isn't sent to the game. Call it before anything
+--                          is registered
+function util.read_data(path)
+  local fh, err, code = io.open(path, "r")
+  if not fh then
+    err = tostring(err)
+    return nil, err, code == 2 or err:lower():find("no such file", 1, true) ~= nil
+  end
+  fh:close()
+  local ok, t = pcall(dofile, path)
+  if ok and type(t) == "table" then return t end
+  return nil, ok and (path .. " doesn't return a table") or tostring(t), false
+end
+function util.own_data(path, who, commands)
+  local t, err, missing = util.read_data(path)
+  if t then return t end
+  if missing then
+    local dir = path:match("^(.*)/[^/]*$")
+    if util.dir_exists(dir) then return {} end
+    err = "the folder " .. dir .. " doesn't exist (mkdir -p it)"
+  end
+  local msg = who .. " not loaded: " .. err .. " - fix it, then /reload."
+  for _, name in ipairs(commands or {}) do
+    rune.alias.exact(name, function() util.err(msg) end)
+  end
+  error(msg, 0)
+end
+
 -- Kept over a /reload, in memory: rune.session (Rune's Go side - survives
 -- /reload, gone at exit; never written to disk). Its values are strings, so a table goes as a Lua literal.
 --   util.keep(key, v)   v: a table of strings, numbers, booleans and tables
@@ -396,7 +502,7 @@ end
 -- ("a hatchling of the wyrm" -> "hatchling wyrm"); then come its leading
 -- words from the first one up, then each later word alone from the last.
 -- "big red dragon": big red dragon, big, big red, dragon, red. The game
--- only matches a mob's real keywords, so each is a guess - travel.probe
+-- only matches a mob's real keywords, so each is a guess - where.probe
 -- tries them with where until one names the mob
 local STOP = { of = 1, the = 1, ["and"] = 1, ["in"] = 1, on = 1, at = 1, to = 1,
                ["for"] = 1, de = 1, la = 1, a = 1, as = 1 }

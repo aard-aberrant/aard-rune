@@ -203,7 +203,7 @@ recalc(true)
 
 -- Weather -----------------------------------------------------------------
 
-local queue = {}      -- per weather sent, not answered yet: true = ours, hidden
+local due             -- the weathers not answered yet (util.replies, below): ours are hidden
 local cap             -- the reply being read: { state, hdr, seen, bad, quiet, gen }
 local line_trig       -- the reply's lines; exists only while one is read
 local fail_trig = {}  -- our weather's two failure replies; exist while one is owed
@@ -213,9 +213,9 @@ local hide = util.hide
 local function fails(on)
   if on and #fail_trig == 0 then
     local function fail(_, ctx)
-      local mine = table.remove(queue, 1)
-      if #queue == 0 then fails(false) end
-      if mine then return hide(ctx) end
+      local r = due.take()
+      if not due.first() then fails(false) end
+      if r and r.hide then return hide(ctx) end
     end
     fail_trig[1] = rune.trigger.exact("You need to be outside to check the weather.", fail, { name = "moons_wx_out" })
     fail_trig[2] = rune.trigger.exact("There is no weather to see here.", fail, { name = "moons_wx_none" })
@@ -247,6 +247,12 @@ local function wx_end()
   recalc()
 end
 
+-- A disconnect: no reply to come, and one half read isn't a reading
+due = util.replies(function()
+  if cap then cap.bad = true; wx_end() end
+  fails(false)
+end)
+
 local function on_line(_, ctx)
   local c = cap
   if not c then return end
@@ -271,9 +277,9 @@ end
 
 rune.trigger.regex("^The temperature is .*\\.$", function(_, ctx)
   if cap then return end
-  local mine = table.remove(queue, 1)
-  if #queue == 0 then fails(false) end
-  cap = { state = "hdr", hdr = 0, seen = {}, quiet = mine == true }
+  local r = due.take()
+  if not due.first() then fails(false) end
+  cap = { state = "hdr", hdr = 0, seen = {}, quiet = r ~= nil and r.hide }
   local c = cap
   line_trig = rune.trigger.starts("", on_line, { name = "moons_wx_line", priority = 5 })
   rune.timer.after(1, function() if cap == c then wx_end() end end)
@@ -284,14 +290,14 @@ end, { name = "moons_wx_start" })
 local function ask()
   if os.time() - ask_at < 10 then return end
   ask_at = os.time()
-  queue[#queue + 1] = true
+  due.add(true)
   fails(true)
   rune.send_raw("weather")
 end
 
 -- A typed weather: its reply shows, and is read
 rune.alias.exact("weather", function(args)
-  queue[#queue + 1] = false
+  due.add(false)
   fails(true)
   args = util.trim(args)
   rune.send_raw(args ~= "" and ("weather " .. args) or "weather")

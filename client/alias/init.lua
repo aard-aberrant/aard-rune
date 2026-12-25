@@ -4,7 +4,7 @@
 -- ("gq = get all;put all bag"). Rewritten whole on each /alias or /unalias;
 -- read at load, so a /reload or a restart brings them back, and a hand edit
 -- takes effect at the next /reload. A line that won't read is reported and
--- left out - and so is gone from the file at the next /alias or /unalias.
+-- not used, but stays in the file (first, before the working ones).
 --   /alias                      the list, numbered
 --   /alias <word> = <commands>  typing <word> sends <commands>
 --   /unalias <n | word>         remove one (its number in the list, or its word)
@@ -30,6 +30,7 @@ local say, warn = util.say, util.warn
 
 local alias = {}
 local list = {}   -- { word, cmds, handle }, in the order made
+local unread = {} -- the file's lines that won't read, as they are: written back
 
 -- {key}: the game layer's filler (core/player's), or the text as it is
 local fill = function(cmds) return cmds end
@@ -82,7 +83,8 @@ end
 
 -- The whole file, after each change (util.write_file: a .tmp renamed over it)
 local function save()
-  util.write_file(FILE, function(fh)
+  return util.write_file(FILE, function(fh)
+    for _, l in ipairs(unread) do fh:write(l, "\n") end   -- first: a later line for the same word wins
     for _, a in ipairs(list) do fh:write(a.word, " = ", a.cmds, "\n") end
   end, "[alias]")
 end
@@ -100,7 +102,10 @@ function alias.load()
         local word, cmds = split(line)
         local a, err
         if word then a, err = add(word, cmds) else err = "not <word> = <commands>" end
-        if not a then warn("[alias] aliases.txt line " .. n .. " left out (" .. err .. "): " .. line) end
+        if not a then
+          unread[#unread + 1] = line
+          warn("[alias] aliases.txt line " .. n .. " not used (" .. err .. "): " .. line)
+        end
       end
     end
     fh:close()
@@ -123,8 +128,9 @@ rune.command.add("alias", function(args)
   local replaced = find(word) ~= nil
   local a, err = add(word, cmds)
   if not a then warn("[alias] can't make it: " .. err .. "."); return end
-  save()
-  say("[alias] " .. (replaced and "replaced: " or "made: ") .. a.word .. " = " .. a.cmds)
+  local kept = save()
+  say("[alias] " .. (replaced and "replaced: " or "made: ") .. a.word .. " = " .. a.cmds
+    .. (kept and "" or "  (until the next /reload: not saved)"))
 end, "your own aliases, kept until /unalias: list them, or make one: /alias <word> = <commands> (; between, %0 all after it, %1 %2 its words)")
 
 rune.command.add("unalias", function(args)
@@ -137,8 +143,8 @@ rune.command.add("unalias", function(args)
   end
   a.handle:remove()
   table.remove(list, i)
-  save()
-  say("[alias] removed: " .. a.word .. " = " .. a.cmds)
+  local kept = save()
+  say("[alias] removed: " .. a.word .. " = " .. a.cmds .. (kept and "" or "  (until the next /reload: not saved)"))
 end, "remove an alias made with /alias (only those): /unalias <n | word>")
 
 require("client.alias.repeat")   -- #N {a;b}

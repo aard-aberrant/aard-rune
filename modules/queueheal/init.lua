@@ -43,10 +43,12 @@ local function cast()
   rune.send_raw("cast '" .. spell .. "'" .. (arg ~= "" and (" " .. arg) or ""))
 end
 
+local function dropped() say("[h] disconnected - queued heal dropped.") end
+
 -- The refusal (a one-off trigger, util.await, from the cast for 5 s)
 function on_refused()
   if game.state == 8 then
-    game.defer(KEY, cast)
+    game.defer(KEY, cast, false, dropped)
     say("[h] refused - a mob engaged first. Queued for the next gap.")
   end
 end
@@ -59,7 +61,7 @@ rune.alias.exact("h", function(args)
     return
   end
   arg = args
-  if game.defer(KEY, cast) then
+  if game.defer(KEY, cast, false, dropped) then
     say("[h] " .. queueheal.spell() .. " queued for the next gap between kills (h stop drops it).")
   end
 end)

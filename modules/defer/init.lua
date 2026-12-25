@@ -8,7 +8,7 @@
 --   defer stop         drop what's held
 -- Sent with rune.send, so your aliases work in it. Caught in an input hook,
 -- as #N {a;b} is (client/alias/repeat.lua): echoed and kept in history as
--- typed. A /reload drops what's held.
+-- typed. A /reload drops what's held; so does a disconnect, which says what.
 -- Cost: one pattern test per typed line.
 local util = require("client.util")
 local game = require("modules.core.game")   -- fighting, game.defer
@@ -24,6 +24,11 @@ local function run()
   for _, line in ipairs(list) do rune.send(line) end
 end
 
+local function dropped()
+  say("[defer] disconnected - dropped: " .. table.concat(held, " | "))
+  held = {}
+end
+
 local function defer(rest)
   rest = trim(rest)
   if rest == "" then
@@ -36,7 +41,7 @@ local function defer(rest)
     say("[defer] dropped.")
   else
     held[#held + 1] = rest
-    if game.defer(KEY, run) then say("[defer] held for the fight's end: " .. rest) end
+    if game.defer(KEY, run, false, dropped) then say("[defer] held for the fight's end: " .. rest) end
   end
 end
 

@@ -156,16 +156,18 @@ include("client.ui.view")              -- the display engine: modules publish da
 -- playerdata/classes.lua (shaman = { modules = { "moons" } })
 -- A name is a folder under modules/ ("eq" is modules/eq/init.lua; a
 -- private one under private/modules/). Loaded in the order listed; a module
--- loads what it requires itself, listed or not. No file: core only, and a
--- LOAD alert saying so. Read here, before the client tools: history's size
+-- loads what it requires itself, listed or not. No file, or a broken one: core
+-- only, and a LOAD alert saying so. Read here, before the client tools: history's size
 -- is in it; the lists load below, after the layout.
 local MODS = util.private .. "/playerdata/modules.lua"
 local mods
 do
-  local f = io.open(MODS, "r")
-  if f then f:close(); mods = util.load_data(MODS) end
-  if not f then
-    load_failed("private/playerdata/modules.lua", "missing - only the core modules loaded; private-examples/playerdata/modules.lua is a start")
+  local err, missing
+  mods, err, missing = util.read_data(MODS)
+  if not mods then
+    load_failed("private/playerdata/modules.lua", missing
+      and "missing - only the core modules loaded; private-examples/playerdata/modules.lua is a start"
+      or err .. " - only the core modules loaded; fix it, then /reload")
   end
   mods = mods or {}
 end
@@ -187,6 +189,7 @@ include("modules.core.game")    -- GMCP state: you, the room, the fight
 include("modules.core.game.clock")  -- the game's hour (time, each tick), for TCK
 include("modules.core.player")  -- your player data (private/playerdata/)
 include("modules.core.tags")    -- the game's tag lines, hidden or cut out
+include("modules.core.where")   -- where, asked out of sight: is a mob here, in which room
 include("modules.core.areas")   -- the areas, and each one's script while you're in it
 include("modules.core.invmon")  -- what you wear, from the invmon tag and a hidden eqdata
 include("modules.core.inventory")  -- counting a container's items (a hidden invdata)
