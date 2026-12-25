@@ -1,0 +1,126 @@
+-- Data files: a broken one stops its module and is never overwritten, a
+-- missing one starts empty, a failed write keeps the old file
+-- scenarios: owned map player save lines, full (TMP on a small full disk)
+T, ROOT = arg[1], arg[2]; local WHICH, TMP = arg[3], arg[4]
+package.path = ROOT .. "/?.lua;" .. ROOT .. "/?/init.lua"
+local fails, n = 0, 0
+local function ok(c, m) n = n + 1; if not c then fails = fails + 1; print("  FAIL " .. m) end end
+local CFG = TMP
+local R = dofile(T .. "/mock.lua")
+rune.config_dir = CFG; rune.state_dir = CFG .. "/state"
+local pl = package.preload
+local h = function() return { remove = function() end, enable = function() end, disable = function() end } end
+rune.trigger.regex = h
+rune.command = { add = function(n, fn) R.al["/" .. n] = fn end }
+rune.hooks.disable = function() end
+local kvs = {}; rune.session = { get = function(k) return kvs[k] end, set = function(k, v) kvs[k] = v end, delete = function(k) kvs[k] = nil end }
+local ex = rune.alias.exact
+rune.alias = setmetatable({ exact = function(n, fn) if fn then ex(n, fn) end return h() end, get = function(n) return R.al[n] end }, { __index = function() return h end })
+local function auto(x) return setmetatable(x or {}, { __index = function() return function() end end }) end
+local th; th = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __call = function(_, s) return (k == "error" and "RED " or "") .. tostring(s) end }) end })
+rawset(th, "define", function() return th end)
+pl["client.ui.theme"] = function() return th end
+pl["client.ui.view"] = function() return auto{ provides = function() return auto{} end } end
+pl["client.help"] = function() return auto{} end
+pl["client.alias.repeat"] = function() return true end
+pl["modules.comms"] = function() return auto{} end
+pl["modules.group"] = function() return true end
+pl["client.alerts"] = function() return { alert = function(...) R.alert = table.concat({ ... }, " ") end } end
+pl["modules.core.areas"] = function() return auto{ data = {} } end
+pl["client.ui.format"] = function() return auto{ level = function() return function() return 1 end end } end
+local eqd; pl["modules.core.invmon"] = function() return auto{ eqdata = function(cb) cb({ ["7"] = { name = "hat", loc = 1 } }); return true end } end
+do local c = pl["client.ui.colors"](); pl["client.ui.colors"] = function() return setmetatable(c, { __index = function() return function(x) return tostring(x or "") end end }) end end
+R.game.on_login = function() end; R.game.name = "fake"; R.game.level = 10
+require("client.alerts")
+local P = CFG .. "/private/"
+local function put(f, s) local fh = assert(io.open(P .. f, "w")); fh:write(s); fh:close() end
+local function get(f) local fh = io.open(P .. f, "r"); if not fh then return nil end local s = fh:read("a"); fh:close(); return s end
+local function mk(d) os.execute("mkdir -p '" .. P .. d .. "'") end
+local function type_(cmd, args) R.took(); R.words(); if R.al[cmd] then R.al[cmd](args or "") else R.sent[1] = "TO GAME " .. cmd end end
+local function fresh(...) for _, m in ipairs{...} do package.loaded[m] = nil end; R.al = {}; R.gm = {}; R.hk = {}; R.said = {} ; R.sent = {}; R.timers = {} end
+
+local function owned(mod, dir, file, good, cmd, save_args, has)
+  mk(dir); local f = dir .. "/" .. file
+  local bad = good .. " oops {"
+  put(f, bad); fresh(mod)
+  local lok, err = pcall(require, mod)
+  ok(not lok, mod .. " broken: doesn't load")
+  ok(tostring(err):find(file, 1, true), mod .. " error names the file")
+  type_(cmd, save_args)
+  ok(get(f) == bad, mod .. " broken: file unchanged")
+  ok(#R.sent == 0, mod .. " broken: command not sent to the game")
+  ok(R.words():find("RED", 1, true), mod .. " broken: command says why")
+  ok(#R.gm + #R.hk == 0, mod .. " broken: nothing left registered " .. tostring(R.gm[1] and R.gm[1].p) .. " " .. tostring(err))
+  put(f, good); fresh(mod); local g1, g2 = pcall(require, mod); ok(g1, mod .. " fixed: loads " .. tostring(g2))
+  type_(cmd, save_args); local s = get(f)
+  ok(s and s ~= good and s:find(has, 1, true), mod .. " fixed: old data kept on save")
+  os.remove(P .. f); fresh(mod); ok(pcall(require, mod), mod .. " missing: loads")
+  type_(cmd, save_args); ok(get(f), mod .. " missing: can save")
+end
+require("client.util")
+if WHICH == "owned" then
+  require("modules.core.player")
+  owned("modules.pnotes", "moduledata/pnotes", "pnotes.lua", 'return { kers = { { "2026-01-01 10:00", "keepme" } } }', "pnote", "bob test", "keepme")
+  owned("modules.inviter", "moduledata/inviter", "lists.lua", 'return { trusted = { "keepme" }, blacklist = {} }', "inviter", "trusted add bob", "keepme")
+  owned("areas.soh", "areas/soh", "keywords.lua", 'return { keepme = "kw" }', "soh", "bob key", "keepme")
+  local a, e
+  os.execute("rm -r '" .. P .. "moduledata/pnotes'"); fresh("modules.pnotes"); a, e = pcall(require, "modules.pnotes")
+  ok(not a and e:find("mkdir", 1, true), "no folder: said")
+elseif WHICH == "map" then
+  mk("moduledata/map"); local f = "moduledata/map/aard.map"
+  local parts = { "modules.map", "modules.map.store", "modules.map.labels", "modules.map.edit", "modules.map.plan", "modules.core.player" }
+  local function load_() fresh(unpack(parts)); return pcall(require, "modules.map") end
+  put(f, "garbage\n"); local a, e = load_()
+  ok(not a and e:find("no rooms", 1, true), "no rooms: refused"); ok(#R.hk + #R.gm + #R.timers == 0, "nothing registered")
+  ok(get(f) == "garbage\n", "unchanged")
+  os.remove(P .. f); a, e = load_(); ok(a, "missing: loads " .. tostring(e)); if a then
+    e.room_info({ num = 5, name = "New", zone = "z", terrain = "t", exits = { n = 6 } }); ok(e.save() and get(f):find("R\t5\tz", 1, true), "missing: saves") end
+  put(f, "R\t1\tz\tt\t\t\tOne\nR\t2\tz\tt\t\t\tTwo\nX\t1\t2\tn\t\t\nX\t2\t1\ts\t\t\n")
+  local lb = "moduledata/map/labels.lua"; local bad = "return { home = { 1 }, "
+  put(lb, bad); local a2, M = load_(); ok(a2, "labels broken: map loads " .. tostring(M))
+  R.words(); R.pass(4); ok(R.words():find("RED", 1, true) and R.alert:find("LABELS", 1, true), "labels: red line and alert")
+  M.here = 1; M.label("cave"); M.unlabel("home"); M.list_labels(); ok(get(lb) == bad, "labels file unchanged")
+  rune.input = { open_editor = function(t) return (t:gsub("labels: ", "labels: x"):gsub("note: ", "note: hi")), true end }
+  M.edit(); ok(M.rooms[1].note == "" and get(lb) == bad, "map edit with labels: nothing applied")
+  rune.input.open_editor = function(t) return (t:gsub("note: ", "note: hi")), true end
+  M.edit(); ok(M.rooms[1].note == "hi" and get(lb) == bad, "map edit without labels: works")
+  put(lb, "return { home = { 1 } }"); a2, M = load_(); M.here = 2; M.label("cave"); ok(get(lb):find("home", 1, true) and get(lb):find("cave", 1, true), "labels fixed: kept and added")
+elseif WHICH == "player" then
+  mk("playerdata/characters/fake"); put("playerdata/characters/fake/character.lua", "return {"); put("playerdata/affects.lua", "return {")
+  local bad = 'return { [1] = {'; put("playerdata/characters/fake/eqsets.lua", bad)
+  local p = require("modules.core.player")
+  ok(p.get("home") == nil, "get: nil"); R.words(); p.get("eqbag", "[eq]"); ok(R.words():find("character.lua: ", 1, true), "get names the broken file")
+  local a, e = pcall(require, "modules.affects.process"); ok(not a and tostring(e):find("affects.lua", 1, true), "affects refuse")
+  require("modules.eq")
+  for _, c in ipairs{ "eqsave", "eqwear", "eqcheck", "eqsets" } do type_(c, c == "eqsets" and "del 1" or "1"); ok(R.words():find("RED", 1, true) and #R.sent == 0, c .. " refuses") end
+  ok(get("playerdata/characters/fake/eqsets.lua") == bad, "eqsets unchanged")
+  R.words(); R.pass(4); local w = R.words(); ok(select(2, w:gsub("RED", "")) >= 3, "said after 3 s")
+  fresh("modules.core.player", "modules.eq", "modules.affects.process"); os.remove(P .. "playerdata/affects.lua"); os.remove(P .. "playerdata/characters/fake/eqsets.lua")
+  a, e = pcall(require, "modules.affects.process"); ok(a, "affects missing: loads " .. tostring(e))
+  require("modules.eq"); type_("eqsave", "5"); ok((get("playerdata/characters/fake/eqsets.lua") or ""):find("hat", 1, true), "eqsets missing: eqsave writes")
+elseif WHICH == "save" then   -- a big map, loaded and saved, is the same file
+  mk("moduledata/map"); local f = "moduledata/map/aard.map"; dofile(T .. "/fake_map.lua")(P .. f, 35000)
+  local a = get(f); local M = require("modules.map.store"); ok(M.count == 35000, "rooms loaded: " .. tostring(M.count))
+  ok(M.save() and get(f) == a, "saved map is byte for byte the same")
+elseif WHICH == "lines" then
+  mk("clientdata/alias"); mk("clientdata/act")
+  put("clientdata/alias/aliases.txt", "su = clash\ngq = get all\nnonsense line\n"); R.al.su = function() end
+  local al = require("client.alias"); al.load(); type_("/alias", "zz = look"); local s = get("clientdata/alias/aliases.txt")
+  ok(s:find("su = clash", 1, true) and s:find("nonsense line", 1, true) and s:find("gq = get all", 1, true) and s:find("zz = look", 1, true), "alias lines kept")
+  type_("/unalias", "gq"); s = get("clientdata/alias/aliases.txt"); ok(not s:find("gq", 1, true) and s:find("su = clash", 1, true), "unalias removes only its own")
+  local ts = rune.trigger.regex; rune.trigger.regex = function(p) if p:find("(", 1, true) then error("bad regex") end return h() end
+  put("clientdata/act/acts.txt", "/ab(/ = no\nhungry = eat\n"); require("client.act"); type_("/act", "thirsty = drink"); s = get("clientdata/act/acts.txt")
+  ok(s:find("/ab(/ = no", 1, true) and s:find("hungry = eat", 1, true) and s:find("thirsty", 1, true), "act lines kept")
+elseif WHICH == "full" then   -- CFG is on a full disk: old small file there
+  local util = require("client.util"); os.execute("mkdir -p '" .. P .. "'")
+  put("a.txt", "OLD"); local room = io.open(CFG .. "/filler", "w"); room:setvbuf("full", 65536)
+  while room:write(("x"):rep(65536)) and room:flush() do end; room:close()
+  R.words(); local r = util.write_file(P .. "a.txt", function(fh) for i = 1, 20000 do fh:write("line ", i, " xxxxxxxxxxxxxxxxxxxx\n") end end, "[t]")
+  local w = R.words(); print("  said: " .. w)
+  ok(r == false, "full disk: returns false"); ok(get("a.txt") == "OLD", "full disk: old file kept"); ok(w:find("RED", 1, true) and w:find("a.txt", 1, true), "full disk: said")
+  ok(io.open(P .. "a.txt.tmp") == nil, "tmp removed")
+  r = util.append_file(P .. "a.log", ("y"):rep(300000), "[t]"); ok(r == false, "full disk: append says so")
+  os.remove(CFG .. "/filler"); ok(util.write_file(P .. "a.txt", function(fh) fh:write("NEW") end, "[t]") and get("a.txt") == "NEW", "space again: saves")
+end
+print(("%s: %d checks, %d failed"):format(WHICH, n, fails))
+os.exit(fails == 0 and 0 or 1)
