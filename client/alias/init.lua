@@ -84,8 +84,14 @@ end
 -- The whole file, after each change (util.write_file: a .tmp renamed over it)
 local function save()
   return util.write_file(FILE, function(fh)
-    for _, l in ipairs(unread) do fh:write(l, "\n") end   -- first: a later line for the same word wins
-    for _, a in ipairs(list) do fh:write(a.word, " = ", a.cmds, "\n") end
+    local ok, err = true, nil
+    for _, l in ipairs(unread) do   -- first: a later line for the same word wins
+      if ok then ok, err = fh:write(l, "\n") end
+    end
+    for _, a in ipairs(list) do
+      if ok then ok, err = fh:write(a.word, " = ", a.cmds, "\n") end
+    end
+    return ok, err
   end, "[alias]")
 end
 

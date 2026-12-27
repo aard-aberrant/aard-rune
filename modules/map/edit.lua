@@ -289,7 +289,11 @@ function M.renames(args)
   if n == 0 then util.warn("[map] renames: nothing to apply for " .. which .. " - map renames lists them."); return end
   M.dirty = true
   util.write_file(M.names_log, function(fh)
-    for _, line in ipairs(pending) do fh:write(line, "\n") end
+    for _, line in ipairs(pending) do
+      local ok, err = fh:write(line, "\n")
+      if not ok then return nil, err end
+    end
+    return true
   end, "[map]")
   util.say("[map] renames: " .. n .. " room name" .. (n == 1 and "" or "s") .. " taken from the game - saved with the map.")
 end

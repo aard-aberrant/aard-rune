@@ -452,8 +452,9 @@ own zones live only in `private/areas/`.
   portals, weapons), some are rewritten by commands (`eqsave` writes `eqsets.lua`,
   `map edit label` writes `labels.lua`). Every file this config writes
   (those, the map, history) goes through `util.write_file`: a
-  .tmp file renamed into place. If any write fails (a full disk) the old file is
-  kept and the error says why; the map stays marked changed and tries again
+  .tmp file renamed into place. The function you pass it checks its own
+  `fh:write`s and returns true, or nil and the error. If any fails (a full disk)
+  the old file is kept and the error says why; the map stays marked changed and tries again
   at its next 60 s check.
 - Logs aren't config: they go in `util.state_dir`, which is `$XDG_STATE_HOME/rune`
   or `~/.local/state/rune`. `util.append_log` adds a line to `dps.log` or `pup.log`,

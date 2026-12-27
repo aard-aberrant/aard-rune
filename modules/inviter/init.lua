@@ -141,13 +141,14 @@ local function save()
     return false
   end
   return util.write_file(FILE, function(fh)
-    fh:write("-- inviter's lists (inviter trusted|blacklist add|remove <name>)\nreturn {\n")
+    local ok, err = fh:write("-- inviter's lists (inviter trusted|blacklist add|remove <name>)\nreturn {\n")
     for _, kind in ipairs({ "trusted", "blacklist" }) do
       local names = sorted(lists[kind])
       for i, n in ipairs(names) do names[i] = string.format("%q", n) end
-      fh:write("  " .. kind .. " = { " .. table.concat(names, ", ") .. " },\n")
+      if ok then ok, err = fh:write("  " .. kind .. " = { " .. table.concat(names, ", ") .. " },\n") end
     end
-    fh:write("}\n")
+    if ok then ok, err = fh:write("}\n") end
+    return ok, err
   end, "[inviter]")
 end
 

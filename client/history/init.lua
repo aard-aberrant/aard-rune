@@ -49,7 +49,11 @@ local function rewrite()
   if keep == 0 or (not dirty and not trim) then return end
   local h = rune.history.get()
   if util.write_file(FILE, function(fh)
-    for i = math.max(1, #h - keep + 1), #h do fh:write(esc(h[i]), "\n") end
+    for i = math.max(1, #h - keep + 1), #h do
+      local ok, err = fh:write(esc(h[i]), "\n")
+      if not ok then return nil, err end
+    end
+    return true
   end, "[history]") then
     pending, dirty, trim, lines_in_file = {}, false, false, math.min(#h, keep)
   end

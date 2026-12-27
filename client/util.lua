@@ -85,25 +85,13 @@ function util.dir_exists(path)
   if fh then fh:close() end
   return fh ~= nil
 end
--- An open file whose failed writes are noted: an object with write, and a
--- function that closes it and returns the first error, or nil. Only a call
--- that says why counts as failed (what a call that worked returns differs
--- between Lua builds). The flush reports what the writes left in the buffer
-local function checked(fh)
-  local first
-  local function note(ok, err)
-    if not ok and err and not first then first = tostring(err) end
-  end
-  local out = {}
-  function out:write(...)
-    note(fh:write(...))
-    return self
-  end
-  return out, function()
-    note(fh:flush())
-    note(fh:close())
-    return first
-  end
+-- Flushes and closes a file written to. ok, err: what its writes returned.
+-- Returns nil, or the first thing that failed (a write can fail as late as here)
+local function finish(fh, ok, err)
+  if ok then ok, err = fh:flush() end
+  local closed, close_err = fh:close()
+  if ok and closed then return nil end
+  return tostring(err or close_err or "a write failed")
 end
 function util.append_file(path, line, who)
   local fh, err = io.open(path, "a")
@@ -111,9 +99,7 @@ function util.append_file(path, line, who)
     util.err(who .. " can't append to " .. path .. ": " .. tostring(err))
     return false
   end
-  local out, why = checked(fh)
-  out:write(line, "\n")
-  err = why()
+  err = finish(fh, fh:write(line, "\n"))
   if err then util.err(who .. " can't append to " .. path .. ": " .. err); return false end
   return true
 end
@@ -137,6 +123,10 @@ function util.log_tail(name, n)
   return out
 end
 
+-- Writes a whole file: a .tmp, renamed over the old one once it's all there.
+-- write(fh) writes it and returns true, or nil and the error of the first
+-- fh:write that failed; one that returns nothing counts as failed. A failure
+-- keeps the old file, says why and returns false; true if written
 function util.write_file(path, write, who)
   local tmp = path .. ".tmp"
   local fh, err = io.open(tmp, "w")
@@ -144,9 +134,7 @@ function util.write_file(path, write, who)
     util.err(who .. " can't write " .. tmp .. ": " .. tostring(err))
     return false
   end
-  local out, why = checked(fh)
-  write(out)
-  err = why()
+  err = finish(fh, write(fh))
   if err then
     os.remove(tmp)
     util.err(who .. " can't write " .. path .. ": " .. err .. " - the old file is kept.")

@@ -86,8 +86,14 @@ end
 -- The whole file, after each change (util.write_file: a .tmp renamed over it)
 local function save()
   return util.write_file(FILE, function(fh)
-    for _, l in ipairs(unread) do fh:write(l, "\n") end
-    for _, a in ipairs(acts) do fh:write(label(a), " = ", a.cmds, "\n") end
+    local ok, err = true, nil
+    for _, l in ipairs(unread) do
+      if ok then ok, err = fh:write(l, "\n") end
+    end
+    for _, a in ipairs(acts) do
+      if ok then ok, err = fh:write(label(a), " = ", a.cmds, "\n") end
+    end
+    return ok, err
   end, "[act]")
 end
 
