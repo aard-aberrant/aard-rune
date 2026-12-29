@@ -48,7 +48,7 @@ local function save()
     out[#out + 1] = "  },"
   end
   out[#out + 1] = "}"
-  return util.write_file(FILE, function(fh) fh:write(table.concat(out, "\n"), "\n") end, "[pnote]")
+  return util.write_file(FILE, function(fh) return fh:write(table.concat(out, "\n"), "\n") end, "[pnote]")
 end
 
 -- The notes on name, under a heading; nothing when there are none

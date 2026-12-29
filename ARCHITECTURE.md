@@ -31,7 +31,8 @@ the name and password prompts from `private/moduledata/login/credentials.txt` (o
 `name = password` line per character; `character` in modules.lua picks who), which is
 never committed and is kept chmod 600 (see `private-examples/moduledata/login/credentials.txt`). Anything that needs a character in the
 game, not just a connection, uses `game.on_login(fn)`. It runs at the first
-`char.base` after a load or reconnect. Each module asks for its own GMCP
+`char.base` after a load or reconnect; added when you're already in, it runs
+at once. Each module asks for its own GMCP
 there (game: char at load, room at login; group, quest theirs); login sends
 your `login` settings from your character's file, and a module that needs a game
 setting asks login for it (`login.config`, moons: noweather off). init.lua
@@ -39,7 +40,11 @@ sends nothing to the game.
 
 A command that mustn't go out mid-fight waits with `game.defer(key, fn)`
 (modules/core/game): run now when not fighting, else held for the first
-`char.status` that isn't (`h`, `su`, autohunt, and `defer <commands>` use it).
+`char.status` that isn't (autohunt and `defer <command>` use it; `h` and `su` are made of `defer`).
+
+A command that takes several others takes them in braces, `{a; b}`, and reads
+them with `client/alias/braces.lua`: `braces.arg` to send them, `braces.inner`
+to store them. A script's own `rune.send` doesn't understand braces.
 
 ## Folders and layering
 
@@ -399,6 +404,11 @@ records every handle:
 - `A.timer.after/every`, `A.gmcp.on`, `A.hooks.on`
 - `A.on_unload(fn)`, `A.keep()` (stay until the next zone change), `A.zone`
 
+A script can require any module, loaded or not: the loader puts the config's
+folders back on `package.path` while a script loads (Rune takes them off once
+`init.lua` has run). A module it's the first to require stays loaded after you
+leave, and its `game.on_login` functions run at once.
+
 The loader loads a script from inside the zone's first `room.info`, so the
 script's own `room.info` handlers miss that one. A script that needs the
 current room reads `game.room` when it loads.
@@ -452,8 +462,9 @@ own zones live only in `private/areas/`.
   portals, weapons), some are rewritten by commands (`eqsave` writes `eqsets.lua`,
   `map edit label` writes `labels.lua`). Every file this config writes
   (those, the map, history) goes through `util.write_file`: a
-  .tmp file renamed into place. If any write fails (a full disk) the old file is
-  kept and the error says why; the map stays marked changed and tries again
+  .tmp file renamed into place. The function you pass it checks its own
+  `fh:write`s and returns true, or nil and the error. If any fails (a full disk)
+  the old file is kept and the error says why; the map stays marked changed and tries again
   at its next 60 s check.
 - Logs aren't config: they go in `util.state_dir`, which is `$XDG_STATE_HOME/rune`
   or `~/.local/state/rune`. `util.append_log` adds a line to `dps.log` or `pup.log`,

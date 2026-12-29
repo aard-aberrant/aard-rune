@@ -10,6 +10,7 @@
 local util = require("client.util")
 local player = require("modules.core.player")   -- the spell list
 local game = require("modules.core.game")       -- fighting or not
+local defer = require("modules.defer")          -- holds the spellups
 
 local spellup = {}
 
@@ -57,13 +58,12 @@ end
 -- the game has run them - a second "config autoassist" sent after them,
 -- answered in order (batch resume waits on it); never if they're lost or
 -- not sent. spellup.su returns false when there's no su to send.
--- Fighting (state 8): at once the query and "config autoassist off" (its
--- reply, the off's confirmation, is skipped); the spellups held (game.defer)
--- for the first char.status that isn't fighting - the
--- gap after a kill - then autoassist on after them if it was on. A gap
--- before the reply waits for it. Another su while one is queued replaces
--- its spellups and keeps the state first read.
--- Cost: a GMCP handler on config, a test each; the gap is game.defer's
+-- That is out of a fight. In one: the same query, then
+--   autoassist off; defer {<the spellups>; autoassist on; <tail>}
+-- or without the two autoassists if it was off (modules/defer/init.lua: dq
+-- lists it; dropped with defer pop, autoassist stays off). done isn't
+-- called: batch asks only out of a fight. The same su while held: kept once.
+-- Cost: a GMCP handler on config, a test each
 local SU_LOST = 60
 local SU_RAN = 300   -- seconds for done's reply: it waits behind the spellups
 
@@ -71,17 +71,15 @@ local SU_RAN = 300   -- seconds for done's reply: it waits behind the spellups
 -- for its reply, or false to skip it. Replies come in the order sent
 local aa_wait = {}
 local aa_timer = util.slot()
-local su_pending   -- out of a fight: waiting for the reply
-local fq           -- in a fight: { cmds, tail, was (nil until the reply), gap }
+local su_pending   -- waiting for the reply
 local function aa_send(msg, fn, secs)
   aa_wait[#aa_wait + 1] = fn or false
   rune.gmcp.send(msg)
   aa_timer.start(secs or SU_LOST, function()
     if #aa_wait == 0 then return end
     aa_wait = {}   -- a lost reply: the order can't be trusted any more
-    local unsent = su_pending or fq
-    su_pending, fq = false, nil
-    game.defer_cancel("su")
+    local unsent = su_pending
+    su_pending = false
     util.warn("[su] no GMCP autoassist reply in " .. (secs or SU_LOST) .. " s - " .. (unsent
       and "no spellups sent; check autoassist."
       or "the spellups were sent, but anything waiting for them to finish won't go on."))
@@ -94,14 +92,13 @@ rune.gmcp.on("config", function(d)
   if #aa_wait == 0 then aa_timer.stop() end
   if fn then fn(tostring(v):upper() == "YES") end
 end, { name = "su_assist_state" })
--- A disconnect: no reply to come, and the held spellups go (game.defer's do)
+-- A disconnect: no reply to come
 rune.hooks.on("disconnected", function()
-  if #aa_wait == 0 and not fq then return end
+  if #aa_wait == 0 then return end
   aa_timer.stop()
   aa_wait = {}
-  if fq then util.warn("[su] disconnected - queued spellups dropped; autoassist may still be off.")
-  elseif su_pending then util.warn("[su] disconnected - no spellups sent.") end
-  su_pending, fq = false, nil
+  if su_pending then util.warn("[su] disconnected - no spellups sent.") end
+  su_pending = false
 end, { name = "su_disconnected" })
 
 -- done's marker: a query after what was just sent, answered once it's run
@@ -121,46 +118,37 @@ local function su_now(cmds, tail, done)
   return true
 end
 
-local function fq_fire()
-  if not (fq and fq.gap and fq.was ~= nil) then return end
-  local q = fq
-  fq = nil
-  rune.send_raw(q.cmds .. (q.was and "\nautoassist on" or "") .. q.tail)
-  ran(q.done)
+-- By defer: one with autoassist on and one without
+local function su_defer(cmds, tail)
+  local list = cmds:gsub("\n", "; ")
+  local after = tail:gsub("\n", "; ")
+  local on, plain = "{" .. list .. "; autoassist on" .. after .. "}", "{" .. list .. after .. "}"
+  -- held already: autoassist is off by the first one's doing, so no query
+  if defer.has(on) then defer.add(on); return true end
+  if su_pending then util.warn("[su] still waiting for GMCP's autoassist reply."); return false end
+  su_pending = true
+  aa_send("config autoassist", function(was_on)
+    su_pending = false
+    if was_on then rune.send_raw("autoassist off") end
+    defer.add(was_on and on or plain)
+  end)
+  return true
 end
 
 function spellup.su(args, tail, done)
   local cmds = expand(args)
   if not cmds then return false end
   tail = tail and ("\n" .. tail) or ""
-  if fq then   -- one queued: its spellups replaced, its state kept
-    fq.cmds, fq.tail, fq.done = cmds, tail, done
-    util.say("[su] replaced the queued spellups.")
-    return true
-  end
-  if game.state ~= 8 then return su_now(cmds, tail, done) end
-  if su_pending then util.warn("[su] still waiting for GMCP's autoassist reply."); return false end
-  local q = { cmds = cmds, tail = tail, done = done }
-  fq = q
-  aa_send("config autoassist", function(was_on)
-    if fq ~= q then return end
-    q.was = was_on
-    fq_fire()
-  end)
-  aa_send("config autoassist off")   -- its confirmation skipped
-  game.defer("su", function()
-    if fq ~= q then return end
-    q.gap = true
-    fq_fire()
-  end)
-  util.say("[su] fighting - autoassist off (if on), spellups queued for the next gap between kills.")
-  return true
+  if game.state == 8 then return su_defer(cmds, tail) end
+  return su_now(cmds, tail, done)
 end
 
-rune.alias.exact("su", function(args) spellup.su(args) end)
+rune.alias.exact("su", function(args)
+  spellup.su(args)
+end)
 
 -- Help (client/help.lua): /help
 local help = require("client.help")
-help.add("su", "su [args]", "your spellups: su from your character's file (your subclass's own in classes.lua in its place); autoassist is turned off around them and left as it was; in a fight they wait for the gap after a kill")
+help.add("su", "su [args]", "your spellups: su from your character's file (your subclass's own in classes.lua in its place); autoassist is turned off around them and left as it was; in a fight they are deferred to the gap after a kill (dq lists them)")
 
 return spellup

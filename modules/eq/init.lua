@@ -159,7 +159,7 @@ local function save()
   out[#out + 1] = "}"
   local file = player.mine_path("eqsets")
   if not file then warn("[eq] eqsave: not logged in yet - not saved."); return false end
-  return util.write_file(file, function(fh) fh:write(table.concat(out, "\n"), "\n") end, "[eq]")
+  return util.write_file(file, function(fh) return fh:write(table.concat(out, "\n"), "\n") end, "[eq]")
 end
 
 -- eqsave [level | name]: what you wear now, as that set (default: your level)

@@ -1,6 +1,6 @@
 -- Data files: a broken one stops its module and is never overwritten, a
 -- missing one starts empty, a failed write keeps the old file
--- scenarios: owned map player save lines, full (TMP on a small full disk)
+-- scenarios: owned map player save lines writes, full (TMP on a small full disk)
 T, ROOT = arg[1], arg[2]; local WHICH, TMP = arg[3], arg[4]
 package.path = ROOT .. "/?.lua;" .. ROOT .. "/?/init.lua"
 local fails, n = 0, 0
@@ -22,7 +22,6 @@ rawset(th, "define", function() return th end)
 pl["client.ui.theme"] = function() return th end
 pl["client.ui.view"] = function() return auto{ provides = function() return auto{} end } end
 pl["client.help"] = function() return auto{} end
-pl["client.alias.repeat"] = function() return true end
 pl["modules.comms"] = function() return auto{} end
 pl["modules.group"] = function() return true end
 pl["client.alerts"] = function() return { alert = function(...) R.alert = table.concat({ ... }, " ") end } end
@@ -111,16 +110,68 @@ elseif WHICH == "lines" then
   local ts = rune.trigger.regex; rune.trigger.regex = function(p) if p:find("(", 1, true) then error("bad regex") end return h() end
   put("clientdata/act/acts.txt", "/ab(/ = no\nhungry = eat\n"); require("client.act"); type_("/act", "thirsty = drink"); s = get("clientdata/act/acts.txt")
   ok(s:find("/ab(/ = no", 1, true) and s:find("hungry = eat", 1, true) and s:find("thirsty", 1, true), "act lines kept")
+elseif WHICH == "writes" then   -- every module's save, onto a disk that's full from the start
+  local util = require("client.util"); local open, rename = io.open, os.rename; local files, n_full = {}, 0
+  -- a file that takes `room` bytes, then the disk is full. late: only the flush at the end says so; else only
+  -- one write does and there's room again after it, so a save that ignores that write would look fine
+  local function full(room, late)
+    io.open = function(path, mode)
+      if not (mode or "r"):find("[wa]") then return open(path, mode) end
+      files[#files + 1] = path; local left, failed = room, false
+      return { write = function(_, ...) for _, x in ipairs{ ... } do left = left - #tostring(x) end
+                 if left < 0 and not late and not failed then failed = true; n_full = n_full + 1; return nil, "No space left on device", 28 end return true end,
+               flush = function() if left < 0 and late then return nil, "No space left on device", 28 end return true end, close = function() return true end }
+    end
+    os.rename = function(...) ok(false, "renamed a cut-off file over " .. tostring(select(2, ...))); return true end
+  end
+  local function back() io.open, os.rename = open, rename end
+  local function try(what, fn)
+    for _, late in ipairs{ false, true } do for _, room in ipairs{ 0, 40 } do
+      files = {}; R.words(); full(room, late); local good, r = pcall(fn); back()
+      ok(good and #files > 0, what .. ": tried to save " .. tostring(r)); ok(R.words():find("No space left", 1, true), what .. ": says why (" .. room .. " bytes, " .. (late and "at the end" or "at the write") .. ")")
+    end end
+  end
+  for _, d in ipairs{ "moduledata/map", "moduledata/pnotes", "moduledata/inviter", "areas/soh", "clientdata/alias", "clientdata/act", "playerdata/characters/fake" } do mk(d) end
+  put("moduledata/map/aard.map", "R\t1\tz\tt\t\t\tOne\nR\t2\tz\tt\t\t\tTwo\nX\t1\t2\tn\t\t\nX\t2\t1\ts\t\t\n"
+    .. "R\t3\tz\tt\t\t\tThree\nR\t4\tz\tt\t\t\tFour\nR\t5\tz\tt\t\t\tFive\n")
+  local M = require("modules.map"); M.here = 1; M.dirty = true
+  try("map", function() assert(M.save() == false and M.dirty) end)
+  local nth = 0; try("labels", function() nth = nth + 1; M.label("cavewithaverylongname" .. nth) end)
+  require("modules.pnotes"); try("pnotes", function() R.al.pnote("bob a note that is long enough") end)
+  require("modules.inviter"); try("inviter", function() nth = nth + 1; R.al.inviter("trusted add bobby" .. string.char(96 + nth)) end)
+  require("areas.soh"); try("soh", function() R.al.soh("bob key") end)
+  R.al.su = nil; require("client.alias"); try("alias", function() nth = nth + 1; R.al["/alias"]("zz" .. nth .. " = look at something that is long") end)
+  require("client.act"); try("act", function() nth = nth + 1; R.al["/act"]("thirsty" .. nth .. " = drink something that is long") end)
+  require("modules.core.player"); require("modules.eq"); try("eqsave", function() R.al.eqsave("5") end)
+  -- the log of names the game spells differently: what isn't applied yet is written back
+  put("moduledata/map/mapnames.log", "2026-01-01 10:00\t1\tz\tOne\tUno\n2026-01-01 10:00\t2\tz\tTwo\tDos\n2026-01-01 10:00\t3\tz\tThree\tTres\n"
+    .. "2026-01-01 10:00\t4\tz\tFour\tCuatro\n2026-01-01 10:00\t5\tz\tFive\tCinco, a longer name than it was\n")
+  nth = 0; try("map renames", function() nth = nth + 1; M.renames("apply " .. nth) end)
+  os.execute("mkdir -p '" .. CFG .. "/state'"); rune.history = { add = function() end, get = function() return { "look", "say a line that is long enough to fill the disk" } end }
+  local history = require("client.history"); history.size(10)
+  for _, h in ipairs(R.hk) do if h.p == "input" then h.fn("look", {}) end end
+  try("history", function() R.fire(R.hk, "disconnected") end)
+  ok(n_full > 0, "the full disk was hit")
+  -- with room again, each one saves
+  ok(M.save(), "map saves"); M.label("cave"); M.renames("apply 5"); R.al.pnote("bob another note"); R.al.inviter("trusted add carol"); R.al.soh("ann key")
+  R.al["/alias"]("zy = look"); R.al["/act"]("hungry = eat"); R.al.eqsave("6"); R.fire(R.hk, "disconnected")
+  for f, has in pairs{ ["moduledata/map/aard.map"] = "R\t5\t", ["moduledata/map/labels.lua"] = "cave", ["moduledata/pnotes/pnotes.lua"] = "another note", ["moduledata/inviter/lists.lua"] = "carol",
+    ["areas/soh/keywords.lua"] = "ann", ["clientdata/alias/aliases.txt"] = "zy = look", ["clientdata/act/acts.txt"] = "hungry = eat", ["playerdata/characters/fake/eqsets.lua"] = "hat", ["../state/history.log"] = "look" } do
+    ok((get(f) or ""):find(has, 1, true), f .. " saved")
+  end
 elseif WHICH == "full" then   -- CFG is on a full disk: old small file there
   local util = require("client.util"); os.execute("mkdir -p '" .. P .. "'")
   put("a.txt", "OLD"); local room = io.open(CFG .. "/filler", "w"); room:setvbuf("full", 65536)
   while room:write(("x"):rep(65536)) and room:flush() do end; room:close()
-  R.words(); local r = util.write_file(P .. "a.txt", function(fh) for i = 1, 20000 do fh:write("line ", i, " xxxxxxxxxxxxxxxxxxxx\n") end end, "[t]")
+  R.words(); local r = util.write_file(P .. "a.txt", function(fh)
+    for i = 1, 20000 do local wrote, why = fh:write("line ", i, " xxxxxxxxxxxxxxxxxxxx\n"); if not wrote then return nil, why end end
+    return true
+  end, "[t]")
   local w = R.words(); print("  said: " .. w)
   ok(r == false, "full disk: returns false"); ok(get("a.txt") == "OLD", "full disk: old file kept"); ok(w:find("RED", 1, true) and w:find("a.txt", 1, true), "full disk: said")
   ok(io.open(P .. "a.txt.tmp") == nil, "tmp removed")
   r = util.append_file(P .. "a.log", ("y"):rep(300000), "[t]"); ok(r == false, "full disk: append says so")
-  os.remove(CFG .. "/filler"); ok(util.write_file(P .. "a.txt", function(fh) fh:write("NEW") end, "[t]") and get("a.txt") == "NEW", "space again: saves")
+  os.remove(CFG .. "/filler"); ok(util.write_file(P .. "a.txt", function(fh) return fh:write("NEW") end, "[t]") and get("a.txt") == "NEW", "space again: saves")
 end
 print(("%s: %d checks, %d failed"):format(WHICH, n, fails))
 os.exit(fails == 0 and 0 or 1)

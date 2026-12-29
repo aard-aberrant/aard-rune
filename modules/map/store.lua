@@ -164,16 +164,19 @@ function M.save()
     local names = {}   -- one room's exit names, sorted: the file comes out the same every save
     for _, v in ipairs(vnums) do
       local r = M.rooms[v]
-      fh:write(table.concat({ "R", v, clean(r.area), clean(r.terrain), clean(r.data),
-                              clean(r.note), clean(r.name) }, "\t"), "\n")
+      local ok, err = fh:write(table.concat({ "R", v, clean(r.area), clean(r.terrain), clean(r.data),
+                                              clean(r.note), clean(r.name) }, "\t"), "\n")
+      if not ok then return nil, err end
       for i = #names, 1, -1 do names[i] = nil end
       for name in pairs(r.exits) do names[#names + 1] = name end
       table.sort(names)
       for _, name in ipairs(names) do
         local e = r.exits[name]
-        fh:write(table.concat({ "X", v, e.to, clean(name), clean(e.flags), clean(e.cmds) }, "\t"), "\n")
+        ok, err = fh:write(table.concat({ "X", v, e.to, clean(name), clean(e.flags), clean(e.cmds) }, "\t"), "\n")
+        if not ok then return nil, err end
       end
     end
+    return true
   end, "[map]")
   if ok then M.dirty = false end
   return ok

@@ -36,13 +36,14 @@ function M.save_labels()
   for name in pairs(M.labels) do names[#names + 1] = name end
   table.sort(names)
   return util.write_file(FILE, function(fh)
-    fh:write("-- Room labels for g / ga: label -> vnums. Rewritten by map edit label / unlabel.\nreturn {\n")
+    local ok, err = fh:write("-- Room labels for g / ga: label -> vnums. Rewritten by map edit label / unlabel.\nreturn {\n")
     for _, name in ipairs(names) do
       local v = M.labels[name]
       table.sort(v)
-      fh:write(string.format("  [%q] = { %s },\n", name, table.concat(v, ", ")))
+      if ok then ok, err = fh:write(string.format("  [%q] = { %s },\n", name, table.concat(v, ", "))) end
     end
-    fh:write("}\n")
+    if ok then ok, err = fh:write("}\n") end
+    return ok, err
   end, "[map]")
 end
 

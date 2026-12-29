@@ -14,7 +14,14 @@
 -- /log shows. Rune's /log calls rune.log.start, so wrapping it covers both.
 -- At /log stop, the file's path goes to the clipboard, to paste where it's
 -- wanted.
+--
+-- /log minimap [on|off] (bare: toggle): an open /log gets each minimap too,
+-- whole, as the game sent it - Rune's log leaves it out, as the block is
+-- hidden (modules/minimap). Colors in a raw log only (/log start raw).
+-- Nothing in a comms-only one. On stays on across /reload (rune.session),
+-- off when Rune quits.
 local util = require("client.util")
+local colors = require("client.ui.colors")
 local view = require("client.ui.view")
 
 local LOG = view.provides("rune.log", "Rune's /log", {
@@ -61,4 +68,36 @@ function rune.log.stop()
   return ok
 end
 
-return {}
+-- The minimap -----------------------------------------------------------------
+
+local M = {}
+local MINIMAP = "log_minimap"   -- rune.session: "1" while on
+
+-- modules/minimap/init.lua: each map block's lines (raw) and its room
+function M.minimap(lines, room)
+  if not rune.session.get(MINIMAP) or not rune.log.status()
+    or rune.session.get("log_comms_only") then return end   -- modules/comms/init.lua's
+  local raw = rune.session.get("log_raw")   -- as Rune's own log hooks read it
+  rune.log.write(string.format("<MAPSTART> room %s %s", tostring(room), os.date("%H:%M:%S")))
+  for _, l in ipairs(lines) do rune.log.write(raw and l.raw or colors.strip(l.raw)) end
+  rune.log.write("<MAPEND>")
+end
+
+-- /log, wrapped for "minimap"; the rest goes on to Rune's
+-- (modules/comms/init.lua wraps this one for "start comms")
+local rune_log = rune.command.get("log")
+rune_log = rune_log and rune_log:action()
+if rune_log then
+  rune.command.add("log", function(args)
+    local sub, arg = (args or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    if sub ~= "minimap" then rune_log(args); return end
+    if arg ~= "" and arg ~= "on" and arg ~= "off" then util.warn("[log] /log minimap [on|off]"); return end
+    local on = arg == "on" or (arg == "" and not rune.session.get(MINIMAP))
+    if on then rune.session.set(MINIMAP, "1") else rune.session.delete(MINIMAP) end
+    util.say("[log] minimaps " .. (on and "go into the log." or "stay out of the log.")
+      .. (on and not rune.log.status() and " No log is open: /log start raw <file> keeps their colors." or "")
+      .. (on and rune.log.status() and not rune.session.get("log_raw") and " This log isn't raw: no colors." or ""))
+  end, "Log the session to a file (/log start [raw] [file], /log stop); /log minimap [on|off]: the minimaps too")
+end
+
+return M

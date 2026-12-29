@@ -74,7 +74,7 @@ if rune_log then
     elseif (sub == "" or sub == "status") and rune.session.get(CHAT_ONLY) then
       util.say("[log] comms only.")
     end
-  end, "Log the session to a file, comms included (/log start [comms] [raw] [file], /log stop); comms: the comms alone")
+  end, "Log the session to a file, comms included (/log start [comms] [raw] [file], /log stop); comms: the comms alone; /log minimap [on|off]: the minimaps too")
 end
 
 -- Channels over GMCP only: the GMCP message "gmcpchannels on" makes the

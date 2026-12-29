@@ -77,15 +77,23 @@ elseif WHICH == "defer" then
   require("modules.queueheal"); require("modules.spellup"); require("modules.defer"); require("modules.hunt"); login(); R.took()
   local gs = {}; rune.gmcp.send = function(s) gs[#gs + 1] = s end
   local function fight() R.gmcp("char.status", { state = 8, level = 50 }) end
-  local function typed_defer(s) for _, h in ipairs(R.hk) do if h.p == "input" then h.fn(s, { mode = "command" }) end end end
-  fight(); R.al.h("bob"); typed_defer("defer say hi;wave"); ok(R.took() == "", "held in a fight")
-  R.gmcp("char.status", { state = 3 }); local s = R.took(); ok(s:find("cast", 1, true) and s:find("say hi;wave", 1, true), "sent after the fight: " .. s)
+  local function typed_defer(s) R.al.defer(s:match("^defer%s*(.*)$")) end   -- as Rune hands it over
+  local h = R.al.h; R.al.h = function(a) R.al.defer(h(a):match("^defer (.*)$")) end   -- Rune runs what it returns
+  fight(); R.al.h("bob"); typed_defer("defer {say hi; wave}"); typed_defer("defer {say hi;wave}"); ok(R.took() == "", "held in a fight")
+  local function answer()   -- the game answers each hidden echo
+    local all = {}
+    while true do
+      local s = R.took(); if s == "" then return table.concat(all, "|") end
+      for c in (s .. "|"):gmatch("([^|]*)|") do local m = c:match("^echo ({defer %d+})$"); if m then R.line(m) else all[#all + 1] = c end end
+    end
+  end
+  R.gmcp("char.status", { state = 3 }); local s = answer(); ok(s == "cast 'incomplete healing' bob|say hi|wave", "sent after the fight, once: " .. s)
   fight(); R.al.h(""); typed_defer("defer say hi"); R.al.su(""); R.al.autohunt("rat"); R.took(); R.words(); drop()
-  local w = R.words(); ok(w:find("say hi", 1, true) and w:find("[h]", 1, true) and w:find("[su]", 1, true) and w:find("autohunt", 1, true), "says what it dropped: " .. w)
+  local w = R.words(); ok(w:find("say hi", 1, true) and w:find("cast 'incomplete", 1, true) and w:find("[su]", 1, true) and w:find("autohunt", 1, true), "says what it dropped: " .. w)
   R.gmcp("char.status", { state = 1 }); ok(R.took() == "", "nothing sent at the login prompts")
   login(); R.took(); R.words(); typed_defer("defer"); ok(R.words():find("nothing held", 1, true), "defer list empty")
   R.al.su(""); R.gmcp("config", { autoassist = "NO" }); ok(R.took():find("spellup", 1, true), "su works at once after")
-  R.took(); R.line("Not while you are fighting!"); R.gmcp("char.status", { state = 3 }); ok(R.took() == "", "autohunt is off")
+  R.al.defer("clear"); R.took(); R.line("Not while you are fighting!"); R.gmcp("char.status", { state = 3 }); ok(R.took() == "", "autohunt is off")
   R.al.h(""); ok(R.took():find("cast", 1, true), "h works after")
 end
 print(("%s: %d checks, %d failed"):format(WHICH, n, fails))

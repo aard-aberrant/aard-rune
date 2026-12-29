@@ -5,6 +5,8 @@
 --   zone   its area (GMCP zone)
 --   room   its room's name - walked to as given, never guessed
 --   src    who set it: "manual" (target, gm), "quest" (qx)
+--   no_check  true: no where check, on setting it or entering its area - the
+--          setter saw the mob, and where can't find it (areas' fury: huntphil)
 -- Commands:
 --   target          shows it
 --   target <kw>     sets it: that keyword, area unknown
@@ -71,7 +73,7 @@ function target.get() return cur end
 function target.set(t)
   t.kw = first_kw(t)
   cur = t
-  pending = true
+  pending = not t.no_check
   want()
   say("[target] " .. label(t) .. (t.zone and (" in " .. area_name(t.zone)) or "") .. ".")
   changed()
@@ -123,7 +125,7 @@ end
 rune.gmcp.on("room.info", function()
   if game.room.zone ~= "" and game.room.zone ~= last_zone then
     last_zone = game.room.zone
-    pending = true
+    pending = not (cur and cur.no_check)
     want()
   end
 end, { name = "target_area" })

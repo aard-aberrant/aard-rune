@@ -63,7 +63,7 @@ function H.shown(...) local n = 0; for _, s in ipairs{ ... } do R.said = {}; if 
 local pl = package.preload
 local kvs = {}; rune.session = { get = function(k) return kvs[k] end, set = function(k, v) kvs[k] = v end, delete = function(k) kvs[k] = nil end }
 rune.hooks.disable = function() end; rune.gmcp.subscribe = function() end; rune.command = { add = function(n, fn) R.al["/" .. n] = fn end }
-rune.config = { set = function() end }; rune.history = { add = function() end, get = function() return {} end }; rune.input = { echo = function() end }
+rune.config = { set = function() end, get = function(k) return k == "command_separator" and ";" or nil end }; rune.history = { add = function() end, get = function() return {} end }; rune.input = { echo = function() end }
 rune.alias.regex = function() return { remove = function() end } end; rune.alias.get = function(n) return R.al[n] end
 rune.gmcp.on = function(p, fn, o) local e = { p = p, fn = fn, pr = o and o.priority or 50 }; R.gm[#R.gm + 1] = e; table.sort(R.gm, function(a, b) return a.pr < b.pr end); return { remove = function() e.dead = true end } end
 local function auto(x) return setmetatable(x or {}, { __index = function() return function() end end }) end

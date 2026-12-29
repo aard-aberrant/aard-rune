@@ -32,9 +32,12 @@ local function save()
   for n in pairs(kw) do names[#names + 1] = n end
   table.sort(names)
   return util.write_file(FILE, function(fh)
-    fh:write(HEADER, "return {\n")
-    for _, n in ipairs(names) do fh:write(string.format("  [%q] = %q,\n", n, kw[n])) end
-    fh:write("}\n")
+    local ok, err = fh:write(HEADER, "return {\n")
+    for _, n in ipairs(names) do
+      if ok then ok, err = fh:write(string.format("  [%q] = %q,\n", n, kw[n])) end
+    end
+    if ok then ok, err = fh:write("}\n") end
+    return ok, err
   end, "[soh]")
 end
 

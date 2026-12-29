@@ -1,8 +1,8 @@
 -- grep (require("modules.grep")): only the lines of a command's output that
 -- match.
 --   grep [-v] <pattern> <command>      grep deed score
---   grep [-v] <pattern> {cmd;; cmd}    several commands (;; reaches the
---                                      alias as ;, sent split as usual)
+--   grep [-v] <pattern> {cmd; cmd}     several commands
+--                                      (client/alias/braces.lua)
 -- The pattern is one word or a "quoted phrase", plain text, any case.
 -- -v: the lines that don't match. The command goes through your aliases.
 -- The output is found between two game echoes, {grep} and {/grep} (the
@@ -17,12 +17,13 @@
 -- Cost: none between greps - an exact alias, and the output hook exists
 -- only while one runs: a lower and a plain find per line.
 local util = require("client.util")
+local braces = require("client.alias.braces")
 
 local warn, trim = util.warn, util.trim
 
 local START, STOP = "{grep}", "{/grep}"
 local LIMIT = 10
-local USAGE = "grep [-v] <pattern> <command | {cmd;; cmd}>"
+local USAGE = "grep [-v] <pattern> <command | {cmd; cmd}>"
 
 local hook            -- the output hook while a grep runs
 local on = false      -- between the markers
@@ -46,7 +47,7 @@ local function filter(line)
   if (c:lower():find(pat, 1, true) ~= nil) == invert then return false end
 end
 
--- invert, pattern (lowercased), commands; nil if it doesn't parse
+-- invert, pattern (lowercased), commands (for rune.send); nil if it doesn't parse
 local function parse(args)
   local s = trim(args)
   local inv = false
@@ -59,8 +60,8 @@ local function parse(args)
     p, cmds = s:match("^(%S+)%s+(.+)$")
   end
   if not p then return nil end
-  cmds = trim(cmds:match("^{(.*)}$") or cmds)
-  if cmds == "" then return nil end
+  cmds = braces.arg(cmds)
+  if not cmds then return nil end
   return inv, p:lower(), cmds
 end
 
@@ -85,6 +86,6 @@ end)
 
 -- Help (client/help.lua): /help
 require("client.help").add("grep", USAGE,
-  "only the output lines that contain the pattern (-v: that don't). Pattern: one word or a \"quoted phrase\", any case. Several commands: braces with ;; between them")
+  "only the output lines that contain the pattern (-v: that don't). Pattern: one word or a \"quoted phrase\", any case. Several commands: in braces, ; between them")
 
 return true
