@@ -31,7 +31,8 @@ the name and password prompts from `private/moduledata/login/credentials.txt` (o
 `name = password` line per character; `character` in modules.lua picks who), which is
 never committed and is kept chmod 600 (see `private-examples/moduledata/login/credentials.txt`). Anything that needs a character in the
 game, not just a connection, uses `game.on_login(fn)`. It runs at the first
-`char.base` after a load or reconnect. Each module asks for its own GMCP
+`char.base` after a load or reconnect; added when you're already in, it runs
+at once. Each module asks for its own GMCP
 there (game: char at load, room at login; group, quest theirs); login sends
 your `login` settings from your character's file, and a module that needs a game
 setting asks login for it (`login.config`, moons: noweather off). init.lua
@@ -40,6 +41,10 @@ sends nothing to the game.
 A command that mustn't go out mid-fight waits with `game.defer(key, fn)`
 (modules/core/game): run now when not fighting, else held for the first
 `char.status` that isn't (autohunt and `defer <command>` use it; `h` and `su` are made of `defer`).
+
+A command that takes several others takes them in braces, `{a; b}`, and reads
+them with `client/alias/braces.lua`: `braces.arg` to send them, `braces.inner`
+to store them. A script's own `rune.send` doesn't understand braces.
 
 ## Folders and layering
 

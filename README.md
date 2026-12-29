@@ -113,11 +113,11 @@ header comment documents its own commands. The ones used most:
 | `cn`, `cp` | go to the next campaign mob's area, then `cn` again to its room; the campaign list |
 | `target`, `gm <mob>`, `hunt` | the target; go to it; hunt it |
 | `k`, `kk`, `aa`, `ac` | your attacks; autocast on/off |
-| `h` | defer your heal spell: now, or in a fight after the kill |
+| `h` | your heal spell; in a fight, held until it ends |
 | `defer <command>`, `defer {a; b}` | in a fight, hold a command, or several, until it ends (out of one: just sent); sent again after the next one if the game refuses it (`defer -once`: not) |
 | `defer queue` or `dq`, `defer pop`, `defer clear` | what's held; drop the last one; drop them all |
 | `sleep`, `wake`, `stand` | with the regen ring swapped on and off |
-| `su`, `spup`, `batch` | spellups; a spellup session; brew or scribe in batches |
+| `su`, `spup`, `batch` | spellups (`su` in a fight: held until it ends); a spellup session; brew or scribe in batches |
 | `dps`, `pup` | damage and powerup sessions |
 | `eqwear`, `eqsave`, `eqcheck`, `eqsets`, `dt` | gear sets; damage-type weapons |
 | `moons`, `double` | the moons; double XP/QP |
