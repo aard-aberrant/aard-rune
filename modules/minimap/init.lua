@@ -42,6 +42,7 @@ local tags = require("modules.core.tags")       -- the map's tag options on
 local view = require("client.ui.view")       -- fighting and state changes (aard.char)
 local screen = require("client.ui.screen")   -- the pane's rows: the most map rows kept
 local map = require("modules.map")   -- what a bare map does (map.otherwise)
+local log = require("client.log")    -- /log minimap: each block into an open log
 
 local minimap = {}
 -- The most map rows kept: the minimap pane's height now (none known yet:
@@ -193,6 +194,7 @@ local function map_done(show, quiet)
   elseif quiet then
     util.eat_blanks("<MAPEND>")
   end
+  if not show then log.minimap(map_buf, game.room.num) end   -- a shown one is logged as echoed
   dark, stale, block_seen = false, false, true
   build_map()
   show_map()

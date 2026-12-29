@@ -132,6 +132,7 @@ Client tools are slash commands:
 | `/infomsg [-t secs] <text>` | your own text on the info pane |
 | `/copy <n> [comms]` | the last n lines of the main (or comms) pane to the clipboard |
 | `/log start [comms] [raw] [file]`, `/log stop` | log to `~/.local/state/rune/userlogs/` |
+| `/log minimap [on\|off]` | put each minimap in the log too (colors in a raw log) |
 | `/debug [topic] [on\|off]` | debug output, by topic |
 | `/profile on`, `off`, `report`, `save`, `load`, `list`, `compare`, `delete` | Rune's own: time every handler; keep runs and compare them (saved in Rune's state directory, kept across restarts) |
 | `/profile startup run`, `/profile startup` | ours: time init.lua's requires on the next `/reload`, then show them |
