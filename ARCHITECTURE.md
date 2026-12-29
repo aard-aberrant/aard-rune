@@ -399,6 +399,11 @@ records every handle:
 - `A.timer.after/every`, `A.gmcp.on`, `A.hooks.on`
 - `A.on_unload(fn)`, `A.keep()` (stay until the next zone change), `A.zone`
 
+A script can require any module, loaded or not: the loader puts the config's
+folders back on `package.path` while a script loads (Rune takes them off once
+`init.lua` has run). A module it's the first to require stays loaded after you
+leave, and its `game.on_login` functions run at once.
+
 The loader loads a script from inside the zone's first `room.info`, so the
 script's own `room.info` handlers miss that one. A script that needs the
 current room reads `game.room` when it loads.

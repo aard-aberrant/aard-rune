@@ -125,6 +125,12 @@ local function script(zone)
 end
 local loaded      -- { zone, handles, unload, keep } or nil
 
+-- Rune takes this folder off package.path once init.lua has run, and a
+-- script loads later: the path as it is now, back for as long as a script
+-- loads, so it can require any module. One it's the first to require stays
+-- loaded after you leave, as every module does
+local PATH = package.path
+
 local function exists(zone) return script(zone) ~= nil end
 
 local function context(rec)
@@ -185,7 +191,10 @@ local function load(zone)
   if not chunk then util.err("[areas] can't load " .. zone .. ": " .. tostring(e)); return end
   local rec = { zone = zone, handles = {}, unload = {}, rooms = {} }
   loaded = rec
+  local was = package.path
+  package.path = PATH
   local ok, err = pcall(chunk, context(rec))
+  package.path = was
   if not ok then
     util.err("[areas] " .. zone .. ": " .. tostring(err))
     unload(true)

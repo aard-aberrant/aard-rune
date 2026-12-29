@@ -16,7 +16,10 @@
 --                 after this loaded (after a /reload: init.lua asks for
 --                 char) and after each reconnect. Not at "connected" - Rune
 --                 connects at the name and password prompts, where a
---                 command sent would be taken as your name or password
+--                 command sent would be taken as your name or password.
+--                 Added when you're already in (a module an area script is
+--                 the first to require): run at once too, just after the
+--                 code that added it
 --   game.defer(key, fn [, hold [, dropped]])  fn() now when not fighting (false back);
 --                 fighting (state 8), held for the first char.status that
 --                 isn't (true back). hold: held even when not fighting now
@@ -110,10 +113,15 @@ local function on(pkg, fn)
   end, { name = "game_" .. pkg, priority = 1 })
 end
 
-local login_fns, logged_in = {}, false
+local login_fns, logged_in, running = {}, false, false
 -- Each runs even if one before it fails; the first error is raised after
 -- (Rune's red line). One added while these run is run too
-function game.on_login(fn) login_fns[#login_fns + 1] = fn end
+function game.on_login(fn)
+  login_fns[#login_fns + 1] = fn
+  if logged_in and not running then
+    rune.timer.after(0, function() if logged_in then fn() end end)
+  end
+end
 rune.hooks.on("disconnected", function() logged_in = false end, { name = "game_logged_out" })
 
 on("char.base", function(d)
@@ -122,12 +130,13 @@ on("char.base", function(d)
   game.subclass = d.subclass or game.subclass
   V.set("subclass", game.subclass)
   if not logged_in then
-    logged_in = true
+    logged_in, running = true, true
     local first
     for _, fn in ipairs(login_fns) do
       local ok, err = pcall(fn)
       if not ok and not first then first = "[login] " .. tostring(err) end
     end
+    running = false
     if first then error(first, 0) end
   end
 end)
