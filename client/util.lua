@@ -227,7 +227,7 @@ function util.commas(n)
 end
 
 -- A ";"-joined line's commands, trimmed, empty ones dropped:
--- "get a; hold a;;enter" -> { "get a", "hold a", "enter" }
+-- "get a; hold a; ;enter" -> { "get a", "hold a", "enter" }
 function util.split(s)
   local out = {}
   for raw in (s .. ";"):gmatch("([^;]*);") do

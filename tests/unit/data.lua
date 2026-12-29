@@ -22,7 +22,6 @@ rawset(th, "define", function() return th end)
 pl["client.ui.theme"] = function() return th end
 pl["client.ui.view"] = function() return auto{ provides = function() return auto{} end } end
 pl["client.help"] = function() return auto{} end
-pl["client.alias.repeat"] = function() return true end
 pl["modules.comms"] = function() return auto{} end
 pl["modules.group"] = function() return true end
 pl["client.alerts"] = function() return { alert = function(...) R.alert = table.concat({ ... }, " ") end } end

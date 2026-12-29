@@ -175,7 +175,7 @@ end
 include("client.alerts")   -- crit / warn alerts: the info pane flashes them, a desktop notification each
 include("client.log")      -- /log: files in userlogs/, REC on the status bar
 include("client.act")      -- /act, /unact: your own triggers (private/clientdata/act/acts.txt)
-include("client.alias")    -- /alias, /unalias: your own aliases (private/clientdata/alias/aliases.txt, loaded below); #N {a;b}
+include("client.alias")    -- /alias, /unalias: your own aliases (private/clientdata/alias/aliases.txt, loaded below); { } and #N
 include("client.copy")     -- /copy
 include("client.alarm")    -- /alarm
 include("client.infomsg")  -- /infomsg: your own text on the info pane

@@ -39,7 +39,7 @@ sends nothing to the game.
 
 A command that mustn't go out mid-fight waits with `game.defer(key, fn)`
 (modules/core/game): run now when not fighting, else held for the first
-`char.status` that isn't (`h`, `su`, autohunt, and `defer <commands>` use it).
+`char.status` that isn't (autohunt and `defer <command>` use it; `h` and `su` are made of `defer`).
 
 ## Folders and layering
 

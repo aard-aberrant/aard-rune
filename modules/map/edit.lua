@@ -4,14 +4,15 @@
 --   map info [vnum]                a room on the map, default this one
 --   map edit [<field> <value>]     norecall|noportal on|off, note [text],
 --                                  label|unlabel <word>; bare: the editor
---   map exit <dir|vnum> {a;;b}     set an exit's commands, or add one to a room
---                                  (;; between them: a typed ; splits the line)
+--   map exit <dir|vnum> {a; b}     set an exit's commands, or add one to a room
+--                                  (several in braces: client/alias/braces.lua)
 --   map exit unlink|avoid|unavoid <dir>
---   map link {a;;b} | from | to {a;;b}   an exit made by doing it
+--   map link {a; b} | from | to {a; b}   an exit made by doing it
 --   map renames [apply <vnum|all>]
 --   me <dir>                       this room's exit dir opens its door first
 
 local util = require("client.util")
+local braces = require("client.alias.braces")
 local colors = require("client.ui.colors")
 local M = require("modules.map.store")
 
@@ -97,10 +98,10 @@ end
 --   <vnum>: an exit to that room, named after cmds' last (a custom exit -
 --     "exits" shows them as Custom, with a Name - or one you only find by
 --     trying): map exit 23576 {shake head}. Replaces one of that name
--- cmds: ";"-separated (typed as ";;": Rune splits a line at a single ";"). A direction word as the last is its letter (north: n)
--- A #arrive among them (M.ARRIVE) isn't the last for the name: map exit 32418 {buy rock;;drop rock;;#arrive}
+-- cmds: ";"-separated (typed in braces). A direction word as the last is its letter (north: n)
+-- A #arrive among them (M.ARRIVE) isn't the last for the name: map exit 32418 {buy rock; drop rock; #arrive}
 local DIRS = { north = "n", south = "s", east = "e", west = "w", up = "u", down = "d" }
-local USAGE_EXIT = "map exit <dir|vnum> {a;;b} | unlink|avoid|unavoid <dir>"
+local USAGE_EXIT = "map exit <dir|vnum> {a; b} | unlink|avoid|unavoid <dir>"
 
 -- An exit's name from its cmds: the last that isn't #arrive, a direction word as its letter
 local function name_of(list)
@@ -129,13 +130,13 @@ end
 
 -- map link: an exit made by doing it, with no vnums to look up first. Only
 -- the commands typed are kept.
---   map link {a;;b}    sends a and b (raw, as a walk sends an exit's cmds)
+--   map link {a; b}    sends a and b (raw, as a walk sends an exit's cmds)
 --     and waits for GMCP to report another room - the first one reported:
 --     the exit from here to it sends a;b, named as map exit <vnum> names it.
 --     Arrived after LINK_SLOW s (a mobprog): #arrive added, so a walk waits
 --     for the room. No new room in LINK_SECS: nothing saved
 --   map link from      marks this room
---   map link to {a;;b} at the far end: the exit from the marked room to here
+--   map link to {a; b} at the far end: the exit from the marked room to here
 --     sends a;b. Nothing is sent; a slow one needs its #arrive typed
 -- Not from or to a maze room (its exits change).
 -- Cost: one GMCP room.info handler, only while a link waits
@@ -159,7 +160,7 @@ function M.link(cmds)
   if bad then return bad, false end
   if link_wait.running() then return "[map] link: still waiting for the last one's room.", false end
   local list = util.split(cmds or "")
-  if #list == 0 then return "map link {a;;b} | from | to {a;;b}", false end
+  if #list == 0 then return "map link {a; b} | from | to {a; b}", false end
   local from, t0 = M.here, rune.time()
   local typed_arrive = false
   local send = {}
@@ -207,7 +208,7 @@ function M.link_to(cmds)
   if not from then return "[map] link to: no room marked - map link from, in the room it starts from.", false end
   if from == M.here then return "[map] link to: you're in the marked room - go to the far end first.", false end
   local list = util.split(cmds or "")
-  if #list == 0 then return "map link to {a;;b}", false end
+  if #list == 0 then return "map link to {a; b}", false end
   local msg, ok = M.set_exit(from, name_of(list), M.here, table.concat(list, ";"))
   if ok then util.keep(LINK_FROM, nil) end
   return msg, ok
@@ -543,17 +544,12 @@ end
 
 local function result(msg, ok) (ok and util.say or util.warn)(msg) end
 
--- {a;;b}: Rune splits a typed line at each ";" before the alias sees it
--- (";;" is a literal ";"), so "{open u; u}" arrives as "{open u" - a "{"
--- with no "}" is refused, not saved (seen live). The cmds, or
--- nil after a warning; text without braces is the cmds as it is
+-- {a; b}'s inside (text without braces is the cmds as it is), or nil after
+-- a warning
 local function braced(more, example)
-  local cmds = more:match("^{(.*)}$")
-  if not cmds and (more:find("{", 1, true) or more:find("}", 1, true)) then
-    util.warn("[map] no closing } - type ;; between commands: " .. example)
-    return nil
-  end
-  return cmds or more
+  local cmds, err = braces.inner(more)
+  if not cmds then util.warn("[map] " .. err .. ": " .. example) end
+  return cmds
 end
 
 M.sub("info", function(rest)
@@ -573,7 +569,7 @@ M.sub("exit", function(rest)
     else result(M.avoid(dir, w == "avoid")) end
     return
   end
-  local cmds = braced(more, "map exit " .. what .. " {open u;;u}")
+  local cmds = braced(more, "map exit " .. what .. " {open u; u}")
   if cmds then result(M.exit_cmds(what, cmds)) end
 end)
 
@@ -582,8 +578,8 @@ M.sub("link", function(rest)
   local w = what:lower()
   if w == "from" and more == "" then result(M.link_from()); return end
   local cmds
-  if w == "to" then cmds = braced(more, "map link to {open n;;n}")
-  else cmds = braced(rest, "map link {open n;;n}") end
+  if w == "to" then cmds = braced(more, "map link to {open n; n}")
+  else cmds = braced(rest, "map link {open n; n}") end
   if not cmds then return end
   if w == "to" then result(M.link_to(cmds)) else result(M.link(cmds)) end
 end)
@@ -601,11 +597,11 @@ end)
 local help = require("client.help")
 help.add("map info", "map info [vnum]", "a room on the map (default: where you are): room, area, flags (data=3 (norecall, noportal)), exits, and the map's state")
 help.add("map edit", "map edit [norecall|noportal on|off | note [text] | label|unlabel <word>]", "change this room: a flag, its note (no text: removed), a label; bare: the room in the editor (flags, note, labels, exits), applied on save")
-help.add("map exit", "map exit <dir|vnum> {cmds}", "an exit of this room sends cmds - type ;; between them (map exit u {open u;;u}: a single ; splits what you type) - <dir>: one it has, same room; <vnum>: a new one to that room, named after the last command")
+help.add("map exit", "map exit <dir|vnum> {cmds}", "an exit of this room sends cmds, several in braces (map exit u {open u; u}) - <dir>: one it has, same room; <vnum>: a new one to that room, named after the last command")
 help.add("map exit unlink", "map exit unlink <exit>", "remove a wrong exit from this room")
 help.add("map exit avoid", "map exit avoid <exit>", "routes never take this exit from this room (avoid the exits into a room to keep routes out of it)")
 help.add("map exit unavoid", "map exit unavoid <exit>", "routes may take this exit from this room again")
-help.add("map link", "map link {cmds}", "sends cmds (;; between them) and makes the exit from here to the room you land in, named after the last command - no vnums; a slow arrival (over 1 s) gets #arrive so walks wait for it")
+help.add("map link", "map link {cmds}", "sends cmds (map link {open n; n}) and makes the exit from here to the room you land in, named after the last command - no vnums; a slow arrival (over 1 s) gets #arrive so walks wait for it")
 help.add("map link from", "map link from / map link to {cmds}", "mark this room; then, in the room it leads to, the exit from the marked room to here sends cmds (nothing is sent)")
 help.add("map renames", "map renames [apply <vnum|all>]", "rooms the game now names differently from the map (private/moduledata/map/mapnames.log); apply takes the game's name")
 help.add("me", "me <dir>", "this room's exit dir opens its door first: sends open <dir>;<dir>")

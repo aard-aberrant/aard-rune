@@ -16,7 +16,7 @@ character and the portals are made up. Rune never loads this folder.
   Lua matches listed by trigger name in `game.lua`: a test that needs another
   one adds it there.
 - **`fake_map.lua`**: writes the made-up map, the same one every time.
-- **`unit/`**: `small.lua`, `data.lua`, `reply.lua`, `routes.lua`. Each runs one
+- **`unit/`**: `small.lua`, `data.lua`, `reply.lua`, `braces.lua`, `routes.lua`. Each runs one
   scenario per process; the names are at the top of each file and in `run.sh`.
   Route search is checked against a slow, simple search written from the rules.
 - **`bench/`**: `bench.lua` times one version, `compare.py` compares several in

@@ -14,7 +14,7 @@ requires a module. Always loaded by `init.lua`.
   and `format.lua` the generic processors and formatters, `colors.lua` the
   palette.
 - The tools, one folder each, all slash commands: `alerts`, `log` (`/log`),
-  `act` (`/act`), `alias` (`/alias`, `#N {a;b}`), `copy` (`/copy`),
+  `act` (`/act`), `alias` (`/alias`, `{a; b}` and `#N`), `copy` (`/copy`),
   `alarm` (`/alarm`), `infomsg` (`/infomsg`), `history` (command history
   kept across restarts).
 

@@ -18,7 +18,9 @@
 -- values in private/playerdata/characters/<name>/character.lua: "/alias lt = wear {light}",
 -- "{heal.item}" for a field of a table.
 -- The commands go as if typed: returned to Rune, which splits them at ";",
--- runs them through aliases (so one can use another) and stops a loop.
+-- runs them through aliases (so one can use another) and stops a loop;
+-- { } and #N as in a typed line (client/alias/braces.lua). {key} is
+-- one word, so one word in braces is read as a key: "defer wake", no braces.
 -- Only these: an alias made in the config (a module's: su, combat's
 -- k ...) can't be replaced or removed here. The same word again replaces
 -- its commands.
@@ -26,6 +28,7 @@
 -- you type a command; nothing per line.
 
 local util = require("client.util")
+local braces = require("client.alias.braces")   -- { } and #N, typed lines too
 local say, warn = util.say, util.warn
 
 local alias = {}
@@ -63,11 +66,15 @@ local function add(word, cmds)
   if not i and rune.alias.get(word) then
     return nil, "\"" .. word .. "\" is an alias of the config already"
   end
+  local ok, err = braces.line(cmds)
+  if not ok then return nil, err end
   -- {key} filled before what's typed goes in (braces typed stay as typed)
   local h = rune.alias.exact(word, function(args)
     local filled = fill(cmds)
     if not filled then return end   -- it said which; nothing sent
-    return expand(filled, args)
+    local line, why = braces.line(expand(filled, args))
+    if not line then warn("[alias] " .. word .. ": " .. why .. " - nothing sent."); return end
+    return line
   end, { group = "alias" })
   local a = { word = word, cmds = cmds, handle = h }
   if i then list[i] = a else list[#list + 1] = a end   -- Rune replaced the old one (same word)
@@ -152,7 +159,5 @@ rune.command.add("unalias", function(args)
   local kept = save()
   say("[alias] removed: " .. a.word .. " = " .. a.cmds .. (kept and "" or "  (until the next /reload: not saved)"))
 end, "remove an alias made with /alias (only those): /unalias <n | word>")
-
-require("client.alias.repeat")   -- #N {a;b}
 
 return alias

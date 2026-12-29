@@ -15,7 +15,8 @@
 --   /act /<regex>/ = <commands>   ... a Go regex; %1 %2 are its captures
 --   /unact <n | pattern>          remove one (its number in the list, or its
 --                                 pattern as the list shows it)
--- <commands> go as if typed (rune.send): through aliases, split at ";".
+-- <commands> go as if typed (rune.send): through aliases, split at ";",
+-- { } and #N too (client/alias/braces.lua).
 -- A slash line reaches its command whole (Rune splits only game lines at
 -- ";"), so:  /act You are hungry = get bread bag;eat bread
 -- A tag line works too, though the game's tags are hidden: a hidden line
@@ -29,6 +30,7 @@
 -- nothing.
 
 local util = require("client.util")
+local braces = require("client.alias.braces")
 local say, warn = util.say, util.warn
 
 local acts = {}   -- { kind, pattern, cmds, handle }, in the order made
@@ -60,8 +62,10 @@ end
 -- The commands are the trigger's action as a string: Rune fills in %1 %2
 -- and sends them with rune.send
 local function add(kind, pattern, cmds)
+  local line, err = braces.line(cmds)
+  if not line then return nil, err end
   seq = seq + 1
-  local ok, h = pcall(rune.trigger[kind], pattern, cmds, { name = "act_" .. seq, group = "act" })
+  local ok, h = pcall(rune.trigger[kind], pattern, line, { name = "act_" .. seq, group = "act" })
   if not ok then return nil, tostring(h) end
   local a = { kind = kind, pattern = pattern, cmds = cmds, handle = h }
   local i = find(kind, pattern)

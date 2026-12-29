@@ -113,8 +113,9 @@ header comment documents its own commands. The ones used most:
 | `cn`, `cp` | go to the next campaign mob's area, then `cn` again to its room; the campaign list |
 | `target`, `gm <mob>`, `hunt` | the target; go to it; hunt it |
 | `k`, `kk`, `aa`, `ac` | your attacks; autocast on/off |
-| `h` | heal spell: now, or in a fight after the kill |
-| `defer <commands>` | hold commands (`;` between them) until the fight ends |
+| `h` | defer your heal spell: now, or in a fight after the kill |
+| `defer <command>`, `defer {a; b}` | in a fight, hold a command, or several, until it ends (out of one: just sent); sent again after the next one if the game refuses it (`defer -once`: not) |
+| `defer queue` or `dq`, `defer pop`, `defer clear` | what's held; drop the last one; drop them all |
 | `sleep`, `wake`, `stand` | with the regen ring swapped on and off |
 | `su`, `spup`, `batch` | spellups; a spellup session; brew or scribe in batches |
 | `dps`, `pup` | damage and powerup sessions |
@@ -127,7 +128,8 @@ Client tools are slash commands:
 |---|---|
 | `/act <text> = <commands>`, `/unact` | your own triggers, kept in `private/clientdata/act/acts.txt` |
 | `/alias <word> = <commands>`, `/unalias` | your own aliases, kept in `private/clientdata/alias/aliases.txt` (`{key}`: your character's value; `qa`, `qs`, `qd` and the one-liners live there) |
-| `#N {a;b}`, `#N cmd #.mob` | the group of commands, N times; `#` in them is the round (1 to N): `#4 kill #.orc` |
+| `{a; b}` | several commands as one: a `;` inside braces doesn't split the line: `autoassist off; defer {c armor; autoassist on}` |
+| `#N {a; b}`, `#N cmd #.mob` | the command, or all in the braces, N times; `#` is the round (1 to N) of the nearest `#N`: `look; #4 {kill #.orc; get all}; sac all` |
 | `/alarm <time> <message>`, `/alarm clear` | an alarm: flashes on the info pane |
 | `/infomsg [-t secs] <text>` | your own text on the info pane |
 | `/copy <n> [comms]` | the last n lines of the main (or comms) pane to the clipboard |
