@@ -448,7 +448,7 @@ own zones live only in `private/areas/`.
   each file's shape. Nothing makes `private/`: a missing file reads as empty,
   a first use.
 - Data files (shared and in `private/`) are plain Lua tables. A file a module
-  owns and rewrites (pnotes, inviter's lists, soh's keywords, seek) is loaded
+  owns and rewrites (pnotes, inviter's lists, spup's blacklist, soh's keywords, seek) is loaded
   with `util.own_data`, before the module registers anything. If the file
   is broken (or its folder is missing) that raises an error, so the module
   doesn't load and can't write over what the file holds; `init.lua` reports it

@@ -190,6 +190,8 @@ local function placeholder(v)
   if no_room[v] then M.exits_changed() end   -- exits to it count now
   return r
 end
+-- Room v on the map, unvisited if it wasn't there (map plan import)
+function M.ensure(v) return M.rooms[v] or placeholder(v) end
 
 -- A named room whose name GMCP now sends differently (the map keeps what
 -- the game sent first). Never changed

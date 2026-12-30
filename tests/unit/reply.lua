@@ -1,5 +1,5 @@
 -- Replies hidden from you, typed ones shown, and what a disconnect clears
--- scenarios: cp affects moons where target defer
+-- scenarios: cp affects moons where target defer hunt
 T, ROOT = arg[1], arg[2]; local WHICH, TMP = arg[3], arg[4]
 package.path = ROOT .. "/?.lua;" .. ROOT .. "/?/init.lua"
 local fails, n = 0, 0
@@ -95,6 +95,33 @@ elseif WHICH == "defer" then
   R.al.su(""); R.gmcp("config", { autoassist = "NO" }); ok(R.took():find("spellup", 1, true), "su works at once after")
   R.al.defer("clear"); R.took(); R.line("Not while you are fighting!"); R.gmcp("char.status", { state = 3 }); ok(R.took() == "", "autohunt is off")
   R.al.h(""); ok(R.took():find("cast", 1, true), "h works after")
+elseif WHICH == "hunt" then   -- autohunt's end, and ac's leftovers
+  local tg = require("modules.target")
+  package.loaded["modules.core.player"].class = function() return { pattack = { "c 'voice of god'", hit = "piercing sound" } } end
+  require("modules.combat"); require("modules.hunt"); require("modules.autocast")
+  login(); room(); game.subclass = "x"; R.gmcp("char.base", { name = "x", subclass = "x" })
+  local NORTH = "You are certain that Fuzzy Glare is north from here."
+  local function st(n, enemy) R.gmcp("char.status", { state = n, enemy = enemy or "", level = 50 }) end
+  local function start()
+    st(3); R.al.autohuntoff(""); tg.set({ name = "Fuzzy Glare", kw = "glare", zone = "za", src = "quest" }); R.al.autohunt(""); R.took(); R.words()
+  end
+  start(); R.line(NORTH); local s = R.took(); ok(s == "north|hunt glare", "walks and hunts: " .. s)
+  st(8, "Sidur's personal confidant"); R.line("Not while you are fighting!"); ok(not R.words():find("autohunt] off", 1, true), "another mob: goes on")
+  R.took(); st(3); s = R.took(); ok(s == "hunt glare", "after that fight: hunts again: " .. s)
+  R.al.k(""); ok(R.words():find("autohunt] off", 1, true), "k on it: off"); R.took(); R.line(NORTH); s = R.took(); ok(s == "", "k on it: a reply on its way moves nothing: " .. s)
+  start(); R.al.k("glare"); ok(R.words():find("autohunt] off", 1, true), "k <mob>, the same one: off")
+  start(); R.al.k("mole"); ok(not R.words():find("autohunt] off", 1, true), "k <another>: goes on")
+  start(); st(8, "@gFuzzy Glare@w"); ok(R.words():find("autohunt] off", 1, true), "fighting it: off"); R.took(); st(3); s = R.took(); ok(s == "", "fighting it: no hunt after: " .. s)
+  start(); st(8, "Foggy Glow"); ok(not R.words():find("autohunt] off", 1, true), "fighting one of another name: goes on"); st(3)
+  start(); game.room.zone = "zb"; R.gmcp("room.info", { num = 9, zone = "zb", name = "r" }); ok(R.words():find("autohunt] off", 1, true), "left the area: off")
+  R.gmcp("room.info", { num = 1, zone = "za", name = "r" }); R.al.autohuntoff(""); tg.clear(); R.pass(5); R.took()
+  -- ac: a cast that found nobody, or was lost, is over
+  R.al.ac(""); st(8, "a rat"); s = R.took(); ok(s == "c 'voice of god'", "ac casts: " .. s)
+  st(8, "a rat"); ok(R.took() == "", "ac: one at a time")
+  ok(R.line("Cast voice of god on whom?") == true, "on whom: hidden"); st(8, "a rat"); s = R.took(); ok(s == "c 'voice of god'", "on whom: casts again at once: " .. s)
+  R.line("You lost your concentration while trying to cast voice of god."); st(8, "a rat"); s = R.took(); ok(s == "c 'voice of god'", "lost: casts again at once: " .. s)
+  R.line("[4] Your wail does UNBELIEVABLE things to a rat! [10]"); st(8, "a rat"); ok(R.took() == "", "another hit of yours: still waiting")
+  R.line("[4] Your piercing sound does UNBELIEVABLE things to a rat! [10]"); st(8, "a rat"); s = R.took(); ok(s == "c 'voice of god'", "its hit: casts: " .. s)
 end
 print(("%s: %d checks, %d failed"):format(WHICH, n, fails))
 os.exit(fails == 0 and 0 or 1)

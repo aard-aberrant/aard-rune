@@ -8,6 +8,8 @@
 --   map plan edit <n> {a; b}   change an entry's commands (client/alias/braces.lua);
 --                              the exit's name is the last one
 --   map plan drop <n|all>      take an entry (or all) out of the plan
+--   map plan import <file>     add the exits in private/moduledata/map/<file>.csv
+--                              to the plan (below)
 --   map plan apply             write the plan to the map. An
 --                         entry whose room already has other exits to the
 --                         same place opens a picker: the exit you choose
@@ -35,6 +37,15 @@
 -- plan apply.
 -- Rooms with vnum -1 and maze rooms (GMCP details "maze") never get
 -- exits, as in modules/map/store.lua.
+--
+-- import reads a CSV, an exit per line: from,to,commands
+--   142,163,say hav
+--   1,2,open n;n
+-- commands: ";"-separated, commas allowed; the last one names the exit. Blank
+-- lines and those starting with # are skipped. Left out, and said: a line
+-- that isn't this, and one whose first room isn't on the map. A
+-- destination that isn't is added, unvisited, by apply. An exit the map has
+-- already, sending the same, is skipped.
 --
 -- A /reload ends the recording and throws it and the plan away: the new
 -- Lua state starts with Rune's own send_raw and without the room handler.
@@ -240,6 +251,44 @@ function cmd.drop(rest)
   show_plan()
 end
 
+function cmd.import(rest)
+  local file = rest:gsub("%.csv$", "")
+  if not file:match("^[%w_-]+$") then warn("[map] map plan import <file> - private/moduledata/map/<file>.csv"); return end
+  local path = util.moduledata("map") .. "/" .. file .. ".csv"
+  local fh, err = io.open(path, "r")
+  if not fh then warn("[map] import: can't read " .. path .. ": " .. tostring(err)); return end
+  local n, added, had = 0, 0, 0
+  for raw in fh:lines() do
+    n = n + 1
+    local line = trim(raw)
+    if line ~= "" and line:sub(1, 1) ~= "#" then
+      local from, to, rest_ = line:match("^(%d+)%s*,%s*(%d+)%s*,(.*)$")
+      from, to = tonumber(from), tonumber(to)
+      local list = util.split(rest_ or "")
+      local last = #list
+      while last > 1 and list[last]:lower() == mapper.ARRIVE do last = last - 1 end
+      local r = from and mapper.rooms[from]
+      if not from or #list == 0 then
+        warn("[map] import: line " .. n .. " isn't from,to,commands - left out: " .. line)
+      elseif not r then
+        warn("[map] import: line " .. n .. ": room " .. from .. " isn't on the map - left out.")
+      else
+        local name, cmds = exit_name(list[last]), table.concat(list, ";")
+        local e = r.exits[name]
+        if e and e.to == to and (e.cmds ~= "" and e.cmds or name):lower() == cmds:lower() then
+          had = had + 1
+        else
+          plan_add({ from = from, to = to, name = name, cmds = cmds, new = true })
+          added = added + 1
+        end
+      end
+    end
+  end
+  fh:close()
+  say(string.format("[map] import: %d put in the plan, %d on the map already.", added, had))
+  if added > 0 then show_plan() end
+end
+
 local function remove_entry(p)
   for i, q in ipairs(S.plan) do
     if q == p then table.remove(S.plan, i); return end
@@ -251,6 +300,7 @@ end
 -- mapper would add again at your next visit: that one is flagged avoid (2)
 -- so routes don't take it
 local function write(p, keep)
+  if p.new and mapper.rooms[p.from] then mapper.ensure(p.to) end   -- imported: maybe never visited
   local msg, ok = mapper.set_exit(p.from, keep, p.to, p.cmds)
   if ok then say(msg) else warn(msg); return end
   local r = mapper.rooms[p.from]
@@ -317,7 +367,7 @@ end
 function R.command(args)
   local sub, rest = trim(args or ""):match("^(%S*)%s*(.-)$")
   if sub == "" then sub = "show" end
-  if not cmd[sub] then warn("[map] map plan [record [stop|cancel] | show | edit <n> <cmds> | drop <n|all> | apply]"); return end
+  if not cmd[sub] then warn("[map] map plan [record [stop|cancel] | import <file> | show | edit <n> <cmds> | drop <n|all> | apply]"); return end
   cmd[sub](trim(rest))
 end
 
@@ -325,6 +375,7 @@ end
 local help = require("client.help")
 help.add("map plan", "map plan [show]", "the exits map plan record would write")
 help.add("map plan record", "map plan record [stop|cancel]", "record what you do to get past rooms; stop shows the exits it would write")
+help.add("map plan import", "map plan import <file>", "put the exits in private/moduledata/map/<file>.csv (a line each: from,to,commands) in the plan")
 help.add("map plan edit", "map plan edit <n> {cmds}", "change a planned exit's commands (map plan edit 2 {open n; n} - the last one names it)")
 help.add("map plan drop", "map plan drop <n|all>", "take an entry (or all) out of the plan")
 help.add("map plan apply", "map plan apply", "write the plan to the map")

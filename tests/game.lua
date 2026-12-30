@@ -18,6 +18,11 @@ local RX = {
   cp_none = function(s) return s:find("^You are not currently on a campaign%.$") and { s } end,
   cp_kill = function(s) return s:find("^Congratulations, that was one of your CAMPAIGN") and { s } end,
   affects_totem_none = function(s) return s:find("^You don't currently have a totem%.") and { s } end,
+  hunt_1 = function(s) local d = s:match("^You are certain that .+ is (%w+) from here%."); return d and { d } end,
+  hunt_7 = function(s) return s:find("^Not while you are fighting!$") and { s } end,
+  autocast_result = function(s)   -- a group that took no part is "", as in Rune
+    if s:find("^You lost your concentration ") or s:find("^Cast .+ on whom%?$") then return { "" } end
+    local w = s:match("^%*?%[%d+%] Your (.+)"); return w and { w } end,
   moons_wx_start = function(s) return s:find("^The temperature is .*%.$") and { s } end,
 }
 local tr = rune.trigger

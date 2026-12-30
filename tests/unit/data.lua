@@ -1,6 +1,6 @@
 -- Data files: a broken one stops its module and is never overwritten, a
 -- missing one starts empty, a failed write keeps the old file
--- scenarios: owned map player save lines writes, full (TMP on a small full disk)
+-- scenarios: owned map import dt spup player save lines writes, full (TMP on a small full disk)
 T, ROOT = arg[1], arg[2]; local WHICH, TMP = arg[3], arg[4]
 package.path = ROOT .. "/?.lua;" .. ROOT .. "/?/init.lua"
 local fails, n = 0, 0
@@ -57,11 +57,20 @@ local function owned(mod, dir, file, good, cmd, save_args, has)
   type_(cmd, save_args); ok(get(f), mod .. " missing: can save")
 end
 require("client.util")
+local function spup_stubs()   -- what spup needs around it: a walk that arrives, a character's spup section
+  package.loaded["modules.core.tags"] = auto{}; package.loaded["modules.travel"] = auto{}
+  package.loaded["modules.spellup"] = { su = function() end }
+  require("client.ui.colors").aard = setmetatable({}, { __index = function() return "" end })
+  package.loaded["modules.core.player"] = auto{ get = function() return { room = 5, where = "here" } end }
+end
 if WHICH == "owned" then
   require("modules.core.player")
   owned("modules.pnotes", "moduledata/pnotes", "pnotes.lua", 'return { kers = { { "2026-01-01 10:00", "keepme" } } }', "pnote", "bob test", "keepme")
   owned("modules.inviter", "moduledata/inviter", "lists.lua", 'return { trusted = { "keepme" }, blacklist = {} }', "inviter", "trusted add bob", "keepme")
   owned("areas.soh", "areas/soh", "keywords.lua", 'return { keepme = "kw" }', "soh", "bob key", "keepme")
+  local real = package.loaded["modules.core.player"]; spup_stubs()
+  owned("modules.spup", "moduledata/spup", "blacklist.lua", 'return { "keepme" }', "spup", "blacklist add bob", "keepme")
+  package.loaded["modules.core.player"] = real
   local a, e
   os.execute("rm -r '" .. P .. "moduledata/pnotes'"); fresh("modules.pnotes"); a, e = pcall(require, "modules.pnotes")
   ok(not a and e:find("mkdir", 1, true), "no folder: said")
@@ -84,6 +93,66 @@ elseif WHICH == "map" then
   rune.input.open_editor = function(t) return (t:gsub("note: ", "note: hi")), true end
   M.edit(); ok(M.rooms[1].note == "hi" and get(lb) == bad, "map edit without labels: works")
   put(lb, "return { home = { 1 } }"); a2, M = load_(); M.here = 2; M.label("cave"); ok(get(lb):find("home", 1, true) and get(lb):find("cave", 1, true), "labels fixed: kept and added")
+elseif WHICH == "import" then   -- map plan import: a CSV of exits
+  mk("moduledata/map"); local f = "moduledata/map/aard.map"
+  local before = "R\t1\tz\tt\t3\t\tOne\nX\t1\t2\tn\t\t\nX\t1\t2\tsay old\t\t\nR\t2\tz\tt\t\t\tTwo\n"
+  put(f, before); local M = require("modules.map"); local plan = require("modules.map.plan").command
+  put("moduledata/map/ex.csv", "# from,to,commands\r\n\r\n1,180,say glass, of water\r\n1, 2, open door ;enter hole;#arrive\n1,2,say old\n1,2,n\n"
+    .. "77,2,say hi\n1,2,\n| z | One | 1 | say x | 2 |\n")
+  R.took(); R.words(); plan("import ex"); local w = R.words()
+  ok(w:find("2 put in the plan, 2 on the map already", 1, true), "counts: " .. w)
+  ok(w:find("line 7: room 77 isn't on the map", 1, true) and w:find("line 8 isn't from,to,commands", 1, true) and w:find("line 9 isn't", 1, true), "left out ones said: " .. w)
+  ok(w:find('exit "enter hole"  sends open door;enter hole;#arrive', 1, true), "several commands: the last names it")
+  ok(not M.rooms[180] and not M.rooms[1].exits["say glass, of water"] and not M.dirty, "nothing written before apply")
+  plan("import ex.csv"); ok(R.words():find("2 put in the plan", 1, true), "again, with .csv: the same two")
+  plan("drop 2"); plan("apply")
+  local e = M.rooms[1].exits["say glass, of water"]
+  ok(e and e.to == 180 and e.cmds == "" and e.flags == "", "exit added, plain"); ok(M.rooms[180] and M.rooms[180].name == "", "its room added, unvisited")
+  ok(not M.rooms[1].exits["enter hole"], "dropped one not written"); ok(R.took() == "", "nothing sent to the game")
+  ok(M.save() and get(f):find("X\t1\t180\tsay glass, of water\t\t\n", 1, true) and get(f):find("R\t180\t", 1, true), "saved")
+  M.room_info({ num = 180, name = "Beach", zone = "z", terrain = "t", exits = {} }); ok(M.rooms[180].name == "Beach", "filled in when visited")
+  for _, bad in ipairs{ "", "../aard", "/etc/passwd", "a b" } do R.words(); plan("import " .. bad); ok(R.words():find("map plan import <file>", 1, true), "refused: " .. bad) end
+  R.words(); plan("import nofile"); ok(R.words():find("can't read", 1, true), "no file: said")
+elseif WHICH == "dt" then   -- dt before the game has answered the last one
+  mk("playerdata/characters/fake"); put("playerdata/characters/fake/character.lua", 'return { eqbag = "bag" }')
+  put("playerdata/characters/fake/weapons.lua", "return { primary = 9, types = { acid = 1, bash = 2, cold = 3 } }")
+  local inv = { worn = { ["9"] = 24 } }; local fns = {}
+  inv.on = function(fn) fns[#fns + 1] = fn end
+  package.loaded["modules.core.invmon"] = setmetatable(inv, { __index = function() return function() end end })
+  local function tag(action, id, loc) inv.worn[id] = action == 2 and loc or nil; for _, fn in ipairs(fns) do fn(action, id, loc) end end
+  local function count(s, w) local c = 0; for _ in s:gmatch(w) do c = c + 1 end return c end
+  require("modules.eq"); R.took(); R.words()
+  for _ = 1, 4 do R.al.dt("next") end
+  ok(R.took() == "get 1 bag|wield 1|get 2 bag|wield 2|get 3 bag|wield 3|get 1 bag|wield 1", "dt next x4 steps on, and wraps")
+  tag(1, "9", 24); tag(2, "1", 24); R.took(); R.pass(6)
+  R.words(); R.al.dt("acid"); ok(R.took() == "" and R.words():find("already wielded", 1, true), "confirmed: already wielded")
+  R.al.dt("cold"); R.al.dt("cold"); ok(count(R.took(), "wield 3") == 1, "the same type twice at once: one swap")
+  R.pass(6); R.al.dt("cold"); ok(count(R.took(), "wield 3") == 1, "it never came: asked again after 5 s")
+  tag(1, "1", 24); tag(2, "3", 24); R.took(); tag(1, "3", 24); tag(2, "2", 24); R.took()
+  R.al.dt("cold"); ok(count(R.took(), "wield 3") == 1, "another weapon wielded by hand since: swaps back")
+elseif WHICH == "spup" then   -- the blacklist: at a smile, mid-session, kept over a reload
+  mk("moduledata/spup"); spup_stubs(); R.game.room.num = 5
+  local F = "moduledata/spup/blacklist.lua"
+  local function said(w) return R.words():find(w, 1, true) ~= nil end
+  local function smile(n) R.line(n .. " smiles at you.") end
+  local function queue() R.words(); R.al.spq(""); return (R.words():gsub("%s+", " ")) end
+  require("modules.spup")
+  local function bl(a) R.words(); R.al.spup("blacklist " .. a) end
+  bl(""); ok(said("blacklist: nobody."), "empty: nobody")
+  bl("add BOB"); ok(said("Bob is on the blacklist."), "added"); ok(get(F):find('"bob"', 1, true), "saved")
+  bl("add bob"); ok(said("already on"), "twice: said")
+  bl("remove ann"); ok(said("Ann isn't on"), "not there: said")
+  for _, bad in ipairs{ "add", "add a b", "add x1", "drop bob" } do bl(bad); ok(said("spup blacklist [add"), "refused: " .. bad) end
+  R.al.spup("on"); R.line("Turning ON the gossip channel."); R.took(); R.words()
+  smile("Bob"); ok(said("Bob smiled: blacklisted, not queued."), "a smile: said"); ok(R.took() == "", "nothing sent")
+  smile("Bob"); ok(R.words() == "", "again: quiet")
+  smile("Ann"); smile("Cat"); smile("Dan"); ok(queue():find("1. Cat 2. Dan", 1, true), "the others queue")
+  bl("add cat"); ok(said("Cat taken off the queue - 1 waiting."), "added while waiting: off the queue")
+  ok(queue():find("1. Dan", 1, true), "the rest stay")
+  bl("add ann"); ok(said("Ann is being done now"), "added while being done: said")
+  R.took(); R.pass(30); ok(R.took():find("spellup Ann", 1, true), "that one finishes")
+  bl("remove cat"); smile("Cat"); ok(said("Cat queued"), "removed: queues again")
+  fresh("modules.spup"); R.trigs = {}; require("modules.spup"); bl(""); ok(said("blacklist: Ann, Bob."), "kept over a reload")
 elseif WHICH == "player" then
   mk("playerdata/characters/fake"); put("playerdata/characters/fake/character.lua", "return {"); put("playerdata/affects.lua", "return {")
   local bad = 'return { [1] = {'; put("playerdata/characters/fake/eqsets.lua", bad)
@@ -131,7 +200,7 @@ elseif WHICH == "writes" then   -- every module's save, onto a disk that's full 
       ok(good and #files > 0, what .. ": tried to save " .. tostring(r)); ok(R.words():find("No space left", 1, true), what .. ": says why (" .. room .. " bytes, " .. (late and "at the end" or "at the write") .. ")")
     end end
   end
-  for _, d in ipairs{ "moduledata/map", "moduledata/pnotes", "moduledata/inviter", "areas/soh", "clientdata/alias", "clientdata/act", "playerdata/characters/fake" } do mk(d) end
+  for _, d in ipairs{ "moduledata/map", "moduledata/pnotes", "moduledata/inviter", "moduledata/spup", "areas/soh", "clientdata/alias", "clientdata/act", "playerdata/characters/fake" } do mk(d) end
   put("moduledata/map/aard.map", "R\t1\tz\tt\t\t\tOne\nR\t2\tz\tt\t\t\tTwo\nX\t1\t2\tn\t\t\nX\t2\t1\ts\t\t\n"
     .. "R\t3\tz\tt\t\t\tThree\nR\t4\tz\tt\t\t\tFour\nR\t5\tz\tt\t\t\tFive\n")
   local M = require("modules.map"); M.here = 1; M.dirty = true
@@ -139,6 +208,9 @@ elseif WHICH == "writes" then   -- every module's save, onto a disk that's full 
   local nth = 0; try("labels", function() nth = nth + 1; M.label("cavewithaverylongname" .. nth) end)
   require("modules.pnotes"); try("pnotes", function() R.al.pnote("bob a note that is long enough") end)
   require("modules.inviter"); try("inviter", function() nth = nth + 1; R.al.inviter("trusted add bobby" .. string.char(96 + nth)) end)
+  local real = package.loaded["modules.core.player"]; spup_stubs()
+  require("modules.spup"); try("spup", function() nth = nth + 1; R.al.spup("blacklist add bobby" .. string.char(96 + nth)) end)
+  package.loaded["modules.core.player"] = real
   require("areas.soh"); try("soh", function() R.al.soh("bob key") end)
   R.al.su = nil; require("client.alias"); try("alias", function() nth = nth + 1; R.al["/alias"]("zz" .. nth .. " = look at something that is long") end)
   require("client.act"); try("act", function() nth = nth + 1; R.al["/act"]("thirsty" .. nth .. " = drink something that is long") end)

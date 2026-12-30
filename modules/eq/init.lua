@@ -253,7 +253,9 @@ end)
 -- dt         the types.   d1 .. d6: dt <type>, from private/playerdata/characters/<name>/weapons.lua
 -- What's wielded: modules/core/invmon/init.lua's worn list, at the wield slot (24 - assumed:
 -- the saved sets hold a shard there, 25 is the off hand); else what dt
--- last wielded.
+-- last wielded. A swap just asked for counts as done until the game says so
+-- (ASKED_SECS at most: it may fail) - else a second dt before the reply, as in
+-- "#10 dt next" or the seaking pylon's line twice, asks for the same one.
 
 -- Your character's weapons (characters/<name>/weapons.lua), read at use
 local function W()
@@ -263,9 +265,15 @@ local function W()
 end
 local WIELD = 24
 local last_dt          -- what dt last wielded, until invmon says
+local ASKED_SECS = 5
+local asked, asked_until = nil, 0   -- the swap on its way
+invmon.on(function(action, id, loc)
+  if asked and action == 2 and loc == WIELD and id == asked then asked = nil end
+end)
 
 -- The id in the wield slot, as a string, if known
 local function wielded()
+  if asked and os.time() <= asked_until then return asked end
   for id, loc in pairs(invmon.worn) do
     if loc == WIELD then return id end
   end
@@ -292,6 +300,7 @@ local function wield(id, what)
   say("[eq] dt: " .. what .. " -> " .. id)
   bag_removed()
   last_dt = id
+  asked, asked_until = id, os.time() + ASKED_SECS
   rune.send_raw("get " .. id .. " " .. bag() .. "\nwield " .. id)
 end
 

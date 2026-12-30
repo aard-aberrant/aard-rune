@@ -13,6 +13,10 @@
 --   spup test [off]  test mode, on at every load: the three gossips are
 --                 not sent, only shown in the comms pane as a real one
 --                 would look (the channel is still toggled)
+--   spup blacklist [add|remove <name>]
+--                 names never queued (alone: the list). A smile from one is
+--                 said here once a session, nothing is sent. Adding someone
+--                 takes them off the queue; one being done is finished
 --   spn           spellup next: a fresh look; sitting: cast cancel (at most
 --                 CANCEL_MAX, until one of its three ending lines); then
 --                 spellup <name> and smile <name>
@@ -40,6 +44,9 @@
 -- where: in the game's color codes; $C (back to the reader's gossip color)
 -- after it either way. Use $C inside it too, not a color, to go back to
 -- the gossip's own color.
+-- The blacklist is private/moduledata/spup/blacklist.lua (every
+-- character's), read at load and written at each change - the folder is
+-- yours to make; without it, or with a broken file, spup doesn't load.
 -- These gossips are the only channel messages a script here sends - only
 -- because you typed spup on.
 local util = require("client.util")
@@ -55,6 +62,28 @@ local say, warn, trim = util.say, util.warn, util.trim
 local CANCEL_MAX = 5
 local START_MANA = 60        -- mana %: more than this to start
 local EACH_MANA = 30         -- and before each person
+
+-- The blacklist: a set (lowercase name -> true). Before anything registers
+local DIR = util.moduledata("spup")
+local FILE = DIR .. "/blacklist.lua"
+local blacklist = {}
+for _, n in ipairs(util.own_data(FILE, "[spup]", { "spup", "spn", "spq" })) do
+  if type(n) == "string" then blacklist[n:lower()] = true end
+end
+local function blacklisted()   -- the names, sorted
+  local out = {}
+  for n in pairs(blacklist) do out[#out + 1] = n end
+  table.sort(out)
+  return out
+end
+local function save_blacklist()
+  local names = blacklisted()
+  for i, n in ipairs(names) do names[i] = string.format("%q", n) end
+  return util.write_file(FILE, function(fh)
+    return fh:write("-- spup's blacklist (spup blacklist add|remove <name>)\nreturn { ", table.concat(names, ", "), " }\n")
+  end, "[spup]")
+end
+local told = {}   -- blacklisted names whose smile was said this session
 
 local test = true
 local queue, cur = {}, nil   -- names in arrival order; the one being done
@@ -124,6 +153,13 @@ local function smiles(on)
     smile_trig = rune.trigger.contains(" smiles at you.", function(_, ctx)
       local name = ctx.line:clean():match("^(%a+) smiles at you%.$")
       if not name or name == cur or queued(name) then return end
+      if blacklist[name:lower()] then
+        if not told[name] then
+          told[name] = true
+          say("[spup] " .. name .. " smiled: blacklisted, not queued.")
+        end
+        return
+      end
       queue[#queue + 1] = name
       say("[spup] " .. name .. " queued - " .. #queue .. " waiting.")
       drain()
@@ -143,6 +179,38 @@ rune.alias.exact("spq", function(args)
   say("[spup] queue:")
   for i, n in ipairs(queue) do rune.echo("  " .. i .. ". " .. n) end
 end)
+
+local function cap(name) return name:sub(1, 1):upper() .. name:sub(2) end
+local function blacklist_cmd(verb, who)
+  if verb == "" then
+    local names = blacklisted()
+    for i, n in ipairs(names) do names[i] = cap(n) end
+    say("[spup] blacklist: " .. (names[1] and table.concat(names, ", ") or "nobody") .. ".")
+    return
+  end
+  local name = who:match("^%a+$")
+  if not name or (verb ~= "add" and verb ~= "remove") then
+    warn("[spup] spup blacklist [add|remove <name>]")
+    return
+  end
+  name = name:lower()
+  local adding, shown = verb == "add", cap(name)
+  if adding == (blacklist[name] == true) then
+    say("[spup] " .. shown .. (adding and " is already" or " isn't") .. " on the blacklist.")
+    return
+  end
+  blacklist[name] = adding or nil
+  local note = save_blacklist() and "." or " until /reload: not saved."
+  if not adding then say("[spup] " .. shown .. " is off the blacklist" .. note); return end
+  say("[spup] " .. shown .. " is on the blacklist" .. note)
+  for i = #queue, 1, -1 do
+    if queue[i]:lower() == name then
+      table.remove(queue, i)
+      say("[spup] " .. shown .. " taken off the queue - " .. #queue .. " waiting.")
+    end
+  end
+  if cur and cur:lower() == name then say("[spup] " .. shown .. " is being done now: that one finishes.") end
+end
 
 -- spn ---------------------------------------------------------------------
 
@@ -356,7 +424,7 @@ local function start()
   S.room, S.where = room, where
   cancel_session_timers()
   S.on, S.phase, S.paused, S.gos_changed = true, "walk", false, false
-  queue = {}
+  queue, told = {}, {}
   smiles(true)
   if game.room and game.room.num == room then arrived(); return end
   say("[spup] heading to the spup room (" .. room .. ").")
@@ -401,9 +469,10 @@ local function status()
 end
 
 rune.alias.exact("spup", function(args)
-  local a, b = trim(args):match("^(%S*)%s*(%S*)")
+  local a, b, c = trim(args):match("^(%S*)%s*(%S*)%s*(.*)$")
   if a == "on" then start(); return end
   if a == "off" then stop(); return end
+  if a == "blacklist" then blacklist_cmd(b, c); return end
   if a == "resume" then
     if not S.paused then say("[spup] not paused."); return end
     S.paused = false
@@ -424,5 +493,6 @@ end)
 -- Help (client/help.lua): /help
 local help = require("client.help")
 help.add("spup", "spup [on | off | resume | test [off]]", "a spellup session in your spup room (your character's spup section): walk, announce, spell up everyone who smiles; more than 60% mana to start, 30% before each person (else paused: quaff, then resume); bare: its state; test: gossips only shown")
+help.add("spup blacklist", "spup blacklist [add|remove <name>]", "names spup never queues; alone: the list")
 help.add("spn", "spn", "spellup next: the first in the queue")
 help.add("spq", "spq [clear]", "the spellup queue, or empty it")

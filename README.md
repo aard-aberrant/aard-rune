@@ -45,7 +45,7 @@ game's own tags wherever it can, and through its text only where those can't tel
    - `moduledata/<module>/`: what a module keeps (`pnotes/pnotes.lua`, written
      by `pnote`), and `clientdata/<tool>/` the client's tools' (`act/acts.txt`,
      `alias/aliases.txt`, written by `/act` and `/alias`); fine to start
-     without the files, but make each folder: `pnotes`, `inviter` and `seek`
+     without the files, but make each folder: `pnotes`, `inviter`, `spup` and `seek`
      don't load without theirs (nor `areas.soh` without `areas/soh/`, nor the
      map without `moduledata/map/`). A file one of them can't read stops it
      loading too, until you fix it and `/reload`.
@@ -107,7 +107,7 @@ header comment documents its own commands. The ones used most:
 | `portal [name]` | wear a portal from the portal bag, by its area; bare: back to the default portal |
 | `map`, `map info`, `map route <text>` | the game's map; where you are on ours; a route, shown and copied |
 | `map edit label <word>`, `map labels` | name the room you're in; every label |
-| `map exit`, `map link`, `map plan record` | custom exits: by hand, by doing it, or recorded |
+| `map exit`, `map link`, `map plan record`, `map plan import` | custom exits: by hand, by doing it, recorded, or from a CSV |
 | `me <dir>` | make this exit open its door first (routes send `open <dir>;<dir>`) |
 | `qx`, `qc` | go to the quest mob's area, then `qx` again to its room; home and quest complete |
 | `cn`, `cp` | go to the next campaign mob's area, then `cn` again to its room; the campaign list |

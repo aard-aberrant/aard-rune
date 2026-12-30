@@ -25,6 +25,8 @@
 -- target.on_change(fn): fn(t) whenever it's set, cleared, or learns its
 -- room, keyword or area (modules/cpquest/campaign.lua's pane row shows the room)
 -- target.learn_kw(kw): a keyword found elsewhere, kept if it has none
+-- target.on_attack(fn): fn(kw) as k or kk is sent at a mob, the target or
+-- one you named (modules/combat/init.lua calls target.attacked(kw))
 
 local util = require("client.util")
 local view = require("client.ui.view")
@@ -67,6 +69,10 @@ local function changed()
   V.set("target.name", cur and (cur.name or cur.kw) or nil); V.publish()
   for _, fn in ipairs(listeners) do fn(cur) end
 end
+
+local attack_fns = {}
+function target.on_attack(fn) attack_fns[#attack_fns + 1] = fn end
+function target.attacked(kw) for _, fn in ipairs(attack_fns) do fn(kw) end end
 
 function target.get() return cur end
 

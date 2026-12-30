@@ -84,7 +84,7 @@ end
 result = rune.trigger.regex(
   "^(?:\\*?(?:\\[\\d+\\] )?Your (.+)|You lost your concentration |Cast .+ on whom\\?$)",
   function(m, ctx)
-    if m[1] then
+    if m[1] ~= "" then   -- Rune gives "" for a group that took no part
       local _, w = attack()
       if not w or w == "" or m[1]:sub(1, #w + 1) ~= w .. " " then return end
       clear()

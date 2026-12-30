@@ -4,6 +4,9 @@
 --   autohunt [mob]   hunt, take the direction it gives, hunt again ... until
 --                    you arrive or hunt can't lead you there. A fight pauses
 --                    it: the next hunt goes when GMCP says the fight is over.
+--                    It ends when you attack the mob (k, kk) or are fighting
+--                    it (GMCP's enemy), and when you leave the area: hunt may
+--                    name another of the same name, and would walk you off
 --                    No mob: the target (below)
 --   hunt [mob]       the game's hunt; no mob: the target (below)
 --   autohuntoff      stop it
@@ -27,8 +30,11 @@
 --   You seem unable to hunt that target for some reason.
 --   You couldn't find a path to X from here.
 --   Not while you are fighting!
+-- Cost: nothing while none runs; during an autohunt also a compare a
+-- char.status in a fight, and one a room.
 
 local util = require("client.util")
+local colors = require("client.ui.colors")     -- uncolor: the enemy's name
 local game = require("modules.core.game")       -- fighting or not
 local target = require("modules.target")   -- hqq's mob becomes it; the default mob
 local where = require("modules.core.where")   -- probe: a keyword for a target with only a name
@@ -43,12 +49,16 @@ local OWED = "autohunt"   -- game.defer's key: a hunt owed once the fight ends
 local replies = util.group()
 local on = replies.set
 
+local watch = {}   -- autohunt's GMCP handlers, only while it runs
+
 local function stop(why)
   if not mode then return end
   local was = mode
   mode = nil
   game.defer_cancel(OWED)
   on(false)
+  for _, w in ipairs(watch) do w:remove() end
+  watch = {}
   if why then
     say((was == "auto" and "[autohunt] off - " or "[hqq] ") .. why .. (was == "auto" and (" (" .. mob .. ")") or ""))
   end
@@ -128,10 +138,40 @@ local function target_kw(who, fn)
   end)
 end
 
+-- Every word of kw ("2.glare") starts a word of name ("Fuzzy Glare"), as
+-- the game takes keywords
+local function fits(kw, name)
+  name = " " .. name:lower():gsub("[^%w]+", " ")
+  local any = false
+  for w in kw:lower():gsub("^%d+%.", ""):gmatch("%w+") do
+    if not name:find(" " .. w, 1, true) then return false end
+    any = true
+  end
+  return any
+end
+
+-- kw is the hunted mob: its keyword, or its full name when it's the target
+local function hunted(kw)
+  local t = target.get()
+  return fits(kw, mob) or (t ~= nil and t.kw == mob and t.name ~= nil and fits(kw, t.name))
+end
+target.on_attack(function(kw)
+  if mode == "auto" and hunted(kw) then stop("attacking it") end
+end)
+
 local function autohunt(m)
   stop()
   mode, mob = "auto", m
   on(true)
+  local zone = game.room.zone
+  watch = {
+    rune.gmcp.on("char.status", function()
+      if game.state == 8 and game.enemy ~= "" and fits(mob, colors.uncolor(game.enemy or "")) then stop("you're fighting it") end
+    end, { name = "hunt_fight" }),
+    rune.gmcp.on("room.info", function()
+      if game.room.zone ~= "" and game.room.zone ~= zone then stop("you left the area") end
+    end, { name = "hunt_area" }),
+  }
   say("[autohunt] hunting " .. m .. " - autohuntoff to stop.")
   hunt()
 end
@@ -174,7 +214,7 @@ end)
 
 -- Help (client/help.lua): /help
 local help = require("client.help")
-help.add("autohunt", "autohunt [mob]", "hunt and follow its directions until you arrive or it can't lead you there; a fight pauses it; no mob: the target")
+help.add("autohunt", "autohunt [mob]", "hunt and follow its directions until you arrive, attack the mob, leave the area, or it can't lead you there; another fight pauses it; no mob: the target")
 help.add("hunt", "hunt [mob]", "the game's hunt; no mob: the target (its keyword, found with where if it has only a name)")
 help.add("autohuntoff", "autohuntoff", "stop an autohunt")
 help.add("hqq", "hqq [mob]", "the hunt trick: hunt 1.mob, 2.mob ... until the right one, which becomes the target")

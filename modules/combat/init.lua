@@ -59,6 +59,7 @@ rune.alias.exact("k", function(args)
   if not pattack then return end
   if combat.k_hook and combat.k_hook(mob, "pri") then return end
   if mob ~= "" then
+    target.attacked(mob)
     rune.send_raw(pattack .. " " .. mob)
   elseif game.state == 8 then   -- fighting
     rune.send_raw(player.class(subclass).k_fight or pattack)
@@ -80,6 +81,7 @@ rune.alias.exact("k", function(args)
       -- area's mobs for where, but an attack seemed to count only the room's
       -- ("They aren't here." with two in the room): attack by
       -- the keyword alone - the first one here
+      target.attacked(kw)
       rune.send_raw(pattack .. " " .. (kw:gsub("^%d+%.", "")))
     elseif t then
       warn("[combat] k: no keyword for " .. t.name .. " - k <mob>.")
@@ -94,6 +96,7 @@ rune.alias.exact("kk", function(args)
   if not cmd then return end
   local mob = trim(args)
   if combat.k_hook and combat.k_hook(mob, "sec") then return end
+  if mob ~= "" then target.attacked(mob) end
   rune.send_raw(mob ~= "" and (cmd .. " " .. mob) or cmd)
 end)
 

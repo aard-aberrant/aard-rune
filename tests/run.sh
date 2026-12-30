@@ -20,8 +20,8 @@ start() {   # start <file> <scenario> [folder]
 }
 names=
 for s in plan login su alerts travel camp; do start small $s; done
-for s in owned map player save lines writes; do start data $s; done
-for s in cp affects moons where target defer; do start reply $s; done
+for s in owned map import dt spup player save lines writes; do start data $s; done
+for s in cp affects moons where target defer hunt; do start reply $s; done
 for s in typed defer files; do start braces $s; done
 for s in check1 check2 check3 commands; do start routes $s; done
 # A full disk: SMALL_DISK is an empty folder on a disk of a few MB (CI mounts one)
